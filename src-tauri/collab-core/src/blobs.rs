@@ -361,6 +361,23 @@ pub fn put(source: &str, mime: &str) -> Result<Manifest, BlobError> {
     if source_meta.file_type().is_symlink() || !source_meta.is_file() {
         return Err(BlobError::Io("media source must be a regular file".into()));
     }
+    let name = source_path
+        .file_name()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let input = fs::File::open(&source_path).map_err(|err| BlobError::Io(err.to_string()))?;
+    put_stream(input, source_meta.len(), name, mime)
+}
+
+/// Same as [`put`] for bytes that have no path to open: a host that holds an already-open
+/// descriptor (Android hands out content URIs, not paths) passes it here. `length` is the size the
+/// host read from the descriptor; it only gates the type limit, the manifest records what was copied.
+pub fn put_stream(
+    mut input: impl Read,
+    length: u64,
+    name: String,
+    mime: &str,
+) -> Result<Manifest, BlobError> {
     if mime.is_empty() || mime.len() > 255 || !mime.contains('/') {
         return Err(BlobError::Io("invalid media MIME type".into()));
     }
@@ -371,14 +388,13 @@ pub fn put(source: &str, mime: &str) -> Result<Manifest, BlobError> {
     } else {
         return Err(BlobError::Io("unsupported collaborative media type".into()));
     };
-    if source_meta.len() > maximum {
+    if length > maximum {
         return Err(BlobError::Io("media source exceeds its type limit".into()));
     }
     fs::create_dir_all(store_dir()).map_err(|err| BlobError::Io(err.to_string()))?;
     let token =
         super::ids::OpaqueToken::generate().map_err(|err| BlobError::Io(err.to_string()))?;
     let temp = store_dir().join(format!("{}.import.part", token.as_str()));
-    let mut input = fs::File::open(&source_path).map_err(|err| BlobError::Io(err.to_string()))?;
     let mut output = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -411,10 +427,6 @@ pub fn put(source: &str, mime: &str) -> Result<Manifest, BlobError> {
     } else {
         fs::remove_file(&temp).map_err(|err| BlobError::Io(err.to_string()))?;
     }
-    let name = source_path
-        .file_name()
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default();
     let manifest = Manifest {
         hash,
         name,
