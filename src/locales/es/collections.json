@@ -251,5 +251,15 @@
     "action": "Compartir…",
     "actionHint": "Compartir esta colección",
     "readOnlyTip": "Solo lectura: no puedes modificar esta colección compartida."
+  },
+  "phone": {
+    "name": "Teléfono",
+    "action": "Vincular un teléfono",
+    "title": "Vincular un teléfono",
+    "steps": "Inicia sesión en el teléfono con la misma cuenta y escanea este código.",
+    "qrLabel": "Código de vinculación del teléfono",
+    "waiting": "Esperando al teléfono…",
+    "paired": "Teléfono vinculado",
+    "badge": "Colección del teléfono"
   }
 }

@@ -470,6 +470,43 @@ pending uploads, request and inbox rows, and forces rotation. Deleting a project
 deletes every Convex row and referenced recovery storage object. The owner cannot leave; they must
 delete. The current running device cannot revoke itself.
 
+## Pairing a phone
+
+The Android app is one more device of the SAME account, not a collaborator: there is no invitation.
+What the phone sorts lands in a shared collection reserved for it.
+
+**Desktop flow** (Collections header, phone button, `PhonePairing.tsx`):
+
+1. `preparePhoneCollection()` finds or creates a root collections folder and a collection both named
+   after `collections:phone.name`, marks the collection `phone: { pairedAt }` (persisted by
+   `core/collections.js`, shown with a phone icon in the grid) and publishes it with
+   `shareCollection`. An existing phone collection is reused, so there is one project per account.
+2. The dialog keeps the project open (a lease) and shows the QR code below.
+3. It watches `devices:listProjectDevices`. The first snapshot is the baseline; a device that is not
+   in it triggers `flushCheckpoint`, then the dialog says "Phone paired".
+
+The flush is needed because the desktop wraps the project key for a device that has no envelope only
+when the project is opened, on a publish, on a checkpoint flush or on project creation
+(`ensure_key_epoch` in `collab-core/src/service.rs`); there is no timer. A phone that registered
+before the dialog opened is provisioned by the `Open` the dialog performs.
+
+**QR payload** (UTF-8 text, one line, no spaces):
+
+```
+netsurush://pair?v=1&p=<projectId>&c=<convexUrl>&s=<convexSiteUrl>
+```
+
+| Key | Value |
+|---|---|
+| `v` | Payload version, `1`. Reject any other value. |
+| `p` | Convex project id of the phone collection (`encodeURIComponent`). |
+| `c` | `VITE_CONVEX_URL` of the desktop build, the `*.convex.cloud` deployment (`encodeURIComponent`). |
+| `s` | `VITE_CONVEX_SITE_URL`, the `*.convex.site` deployment used by Better Auth (`encodeURIComponent`). |
+
+The phone signs in to that deployment with the same account, registers its device, then opens
+project `p` as an editor of surface `collection`. Shots sorted without media carry `sourceSig`,
+`inFrame`, `outFrame` and `fps` (`src/lib/collab/collection/phoneSource.ts`).
+
 ## Limits and residual risks
 
 - The WebView renderer is trusted to display plaintext that the user can already see. A renderer

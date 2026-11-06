@@ -251,5 +251,15 @@
     "action": "Partager…",
     "actionHint": "Partager cette collection",
     "readOnlyTip": "Lecture seule : tu ne peux pas modifier cette collection partagée."
+  },
+  "phone": {
+    "name": "Téléphone",
+    "action": "Relier un téléphone",
+    "title": "Relier un téléphone",
+    "steps": "Connecte-toi sur le téléphone avec le même compte, puis scanne ce code.",
+    "qrLabel": "Code de liaison du téléphone",
+    "waiting": "En attente du téléphone…",
+    "paired": "Téléphone relié",
+    "badge": "Collection du téléphone"
   }
 }

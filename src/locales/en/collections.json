@@ -251,5 +251,15 @@
     "action": "Share…",
     "actionHint": "Share this collection",
     "readOnlyTip": "Read-only: you can't change this shared collection."
+  },
+  "phone": {
+    "name": "Phone",
+    "action": "Pair a phone",
+    "title": "Pair a phone",
+    "steps": "Sign in on the phone with the same account, then scan this code.",
+    "qrLabel": "Phone pairing code",
+    "waiting": "Waiting for the phone…",
+    "paired": "Phone paired",
+    "badge": "Phone collection"
   }
 }

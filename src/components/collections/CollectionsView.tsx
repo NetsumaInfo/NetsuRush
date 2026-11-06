@@ -31,6 +31,7 @@ import {
 import { ArchiveBadge, useArchiveQueue } from "./archiveRows";
 import { CollectionGlyph } from "./collectionGlyph";
 import { SharedBadge, isSharedCollection } from "./SharedBadge";
+import { PhoneBadge, PhonePairingButton } from "./PhonePairing";
 import { Toggle } from "@/components/ui/toggle";
 import { FolderEditor } from "./FolderEditor";
 import { CollectionDetail } from "./CollectionDetail";
@@ -245,6 +246,7 @@ export function CollectionsView() {
           </TooltipTrigger>
           <TooltipContent>{tr("list.newFolderHint")}</TooltipContent>
         </Tooltip>
+        <PhonePairingButton />
         <Tooltip>
           <TooltipTrigger render={<Toggle size="sm" variant="outline" pressed={sharedOnly} onPressedChange={setSharedOnly} aria-label={tr("list.sharedOnly")}
             className="gap-1.5 text-xs text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-primary" />}>
@@ -383,7 +385,7 @@ export function CollectionsView() {
                       <CollectionGlyph icon={c.icon} color={c.color} size={GLYPH_BADGE} />
                     </div>
                     <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-md bg-background/70 px-1.5 py-0.5 text-[10px] text-muted-foreground backdrop-blur-sm tabular-nums">
-                      <SharedBadge collaboration={c.collaboration} /><ArchiveBadge archived={c.archived} status={queued.get(c.id)} />{tr("list.plansCount", { count: c.count })}
+                      <PhoneBadge phone={c.phone} /><SharedBadge collaboration={c.collaboration} /><ArchiveBadge archived={c.archived} status={queued.get(c.id)} />{tr("list.plansCount", { count: c.count })}
                     </span>
                     {cardMenu(c)}
                   </div>
@@ -422,7 +424,7 @@ export function CollectionsView() {
                     {view !== "compact" && (
                       <>
                         <div className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
-                          <SharedBadge collaboration={c.collaboration} /><ArchiveBadge archived={c.archived} status={queued.get(c.id)} />{tr("list.plansCount", { count: c.count })}
+                          <PhoneBadge phone={c.phone} /><SharedBadge collaboration={c.collaboration} /><ArchiveBadge archived={c.archived} status={queued.get(c.id)} />{tr("list.plansCount", { count: c.count })}
                         </div>
                         {display.description && c.description && <div className="truncate text-[11px] text-muted-foreground">{c.description}</div>}
                       </>

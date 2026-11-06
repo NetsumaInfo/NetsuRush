@@ -1683,8 +1683,11 @@ export interface CollectionCollaboration {
   role?: "owner" | "editor" | "viewer";
   publishedShotIds?: string[];
 }
+// Collection réservée au téléphone relié : `pairedAt` = date (ms) du jumelage.
+export interface CollectionPhone { pairedAt: number }
 export interface CollectionMeta {
   collaboration?: CollectionCollaboration | null;
+  phone?: CollectionPhone | null;
   id: string;
   name: string;
   color: string | null;
@@ -1750,6 +1753,7 @@ export interface ArchiveQueueState {
 // Collection COMPLÈTE (load) : méta d'organisation + shots. `tags` = tags de la collection.
 export interface Collection {
   collaboration?: CollectionCollaboration | null;
+  phone?: CollectionPhone | null;
   id: string;
   name: string;
   color: string | null;
@@ -1770,6 +1774,7 @@ export interface CollectionFolder {
 // Patch de méta d'une collection (save) — tous optionnels, undefined = inchangé.
 export interface CollectionSave {
   collaboration?: CollectionCollaboration | null;
+  phone?: CollectionPhone | null;
   id?: string;
   name: string;
   color?: string | null;
@@ -3544,7 +3549,7 @@ const mock: NrApi = {
         tags: [...tagSet].sort(), labels: [...new Set(c.shots.map((sh) => sh.label).filter(Boolean) as string[])],
         collTags: c.tags ?? [], description: c.description ?? "", folderId: c.folderId ?? null,
         archive: c.archive ?? null, archived: !!c.archive?.lastAt, autoSync: !!c.archive?.autoSync,
-        collaboration: c.collaboration ?? null,
+        collaboration: c.collaboration ?? null, phone: c.phone ?? null,
       };
     };
     return {
@@ -3566,6 +3571,7 @@ const mock: NrApi = {
           folderId: c.folderId !== undefined ? c.folderId : (prev?.folderId ?? null),
           archive: c.archive !== undefined ? c.archive : (prev?.archive ?? null),
           collaboration: c.collaboration !== undefined ? c.collaboration : (prev?.collaboration ?? null),
+          phone: c.phone !== undefined ? c.phone : (prev?.phone ?? null),
           shots: prev?.shots ?? [], updatedAt,
         };
         write(o);

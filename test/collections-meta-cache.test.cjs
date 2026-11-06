@@ -52,3 +52,17 @@ test('offlineShots reports missing sources asynchronously', async () => {
   assert.equal(r.missing[0].count, 2);
   fs.unlinkSync(real);
 });
+
+test('the phone mark survives saves, shot writes and folder moves, and drops unknown fields', () => {
+  const st = store();
+  const { id } = st.saveCollection({ name: 'Téléphone', phone: { pairedAt: 42, stray: true } });
+  assert.deepEqual(st.loadCollection(id).phone, { pairedAt: 42 });
+  st.saveCollection({ id, name: 'Téléphone', color: 'red' });
+  st.addShots(id, [{ path: 'a.mkv', in: 0, out: 1 }]);
+  const folderId = st.saveFolder({ name: 'Téléphone' }).id;
+  st.moveCollection(id, folderId);
+  assert.deepEqual(st.loadCollection(id).phone, { pairedAt: 42 });
+  assert.deepEqual(st.listCollections().find((x) => x.id === id).phone, { pairedAt: 42 });
+  st.saveCollection({ id, name: 'Téléphone', phone: { pairedAt: 'x' } });
+  assert.equal(st.loadCollection(id).phone, null);
+});

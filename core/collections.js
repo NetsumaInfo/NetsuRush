@@ -37,6 +37,12 @@ function cleanTags(t) {
 }
 
 // Normalise un shot entrant (frontière IPC, données libres) → garde les seuls champs attendus.
+// Marque « collection réservée au téléphone » : seul `pairedAt` (ms) est gardé, tout autre champ tombe.
+function cleanPhone(p) {
+  if (!p || typeof p !== 'object' || !Number.isFinite(p.pairedAt)) return null;
+  return { pairedAt: p.pairedAt };
+}
+
 function cleanShot(s) {
   return {
     id: s.id || uid(),
@@ -164,6 +170,7 @@ function createCollectionStore(dataDir) {
       folderId: parsed.folderId || null,
       archive: parsed.archive && typeof parsed.archive === 'object' ? parsed.archive : null,
       collaboration: parsed.collaboration || null,
+      phone: cleanPhone(parsed.phone),
       shots: Array.isArray(parsed.shots) ? parsed.shots : [],
       updatedAt: row.updated_at,
     };
@@ -180,6 +187,7 @@ function createCollectionStore(dataDir) {
       folderId: c.folderId || null,
       archive: c.archive || null,
       collaboration: c.collaboration || null,
+      phone: cleanPhone(c.phone),
       shots: Array.isArray(shots) ? shots : (c.shots || []),
     });
   }
@@ -207,6 +215,7 @@ function createCollectionStore(dataDir) {
       archive: c.archive || null,
       archived: !!(c.archive && c.archive.lastAt), autoSync: !!(c.archive && c.archive.autoSync),
       collaboration: c.collaboration || null,
+      phone: c.phone || null,
     };
   }
 
@@ -243,6 +252,7 @@ function createCollectionStore(dataDir) {
         folderId: c.folderId !== undefined ? (c.folderId || null) : (prev ? prev.folderId : null),
         archive: c.archive !== undefined ? c.archive : (prev ? prev.archive : null),
         collaboration: c.collaboration !== undefined ? c.collaboration : (prev ? prev.collaboration : null),
+        phone: c.phone !== undefined ? cleanPhone(c.phone) : (prev ? prev.phone : null),
       };
       const name = c.name !== undefined ? (c.name || t('untitled')) : (prev ? prev.name : t('untitled'));
       const ts = Date.now();

@@ -251,5 +251,15 @@
     "action": "Teilen…",
     "actionHint": "Diese Sammlung teilen",
     "readOnlyTip": "Nur Lesen: Du kannst diese geteilte Sammlung nicht ändern."
+  },
+  "phone": {
+    "name": "Telefon",
+    "action": "Telefon koppeln",
+    "title": "Telefon koppeln",
+    "steps": "Melde dich auf dem Telefon mit demselben Konto an und scanne dann diesen Code.",
+    "qrLabel": "Kopplungscode des Telefons",
+    "waiting": "Warte auf das Telefon…",
+    "paired": "Telefon gekoppelt",
+    "badge": "Telefon-Sammlung"
   }
 }

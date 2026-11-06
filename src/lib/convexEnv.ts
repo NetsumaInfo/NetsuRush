@@ -8,3 +8,7 @@ export const convexConfigured = !!(import.meta.env.VITE_CONVEX_URL as string | u
 // Site du déploiement (*.convex.site) : routes HTTP, dont le relais des rapports de bug. Distinct de
 // `VITE_CONVEX_URL` (*.convex.cloud), qui sert les fonctions.
 export const convexSiteUrl = (import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) || "";
+
+// Déploiement qui sert les fonctions (*.convex.cloud). Le téléphone en a besoin pour se connecter au
+// même déploiement que ce poste : il est lu dans le code de liaison du téléphone.
+export const convexCloudUrl = (import.meta.env.VITE_CONVEX_URL as string | undefined) || "";

@@ -251,5 +251,15 @@
     "action": "共享…",
     "actionHint": "共享此合集",
     "readOnlyTip": "只读：你无法修改此共享合集。"
+  },
+  "phone": {
+    "name": "手机",
+    "action": "关联手机",
+    "title": "关联手机",
+    "steps": "在手机上登录同一个账号，然后扫描此二维码。",
+    "qrLabel": "手机关联二维码",
+    "waiting": "正在等待手机…",
+    "paired": "手机已关联",
+    "badge": "手机收藏集"
   }
 }
