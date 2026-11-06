@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use loro::{LoroDoc, LoroMap, LoroValue};
 use serde::Serialize;
 use super::{DocError, atomic, is_tombstoned, json};
-use crate::collab::ops::{CollabOp, MediaManifest, SurfaceEntryKind};
+use crate::ops::{CollabOp, MediaManifest, SurfaceEntryKind};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -364,7 +364,7 @@ impl CollabService {
     fn spawn_at(storage_root: PathBuf) -> Self {
         let (sender, receiver) = mpsc::channel(COMMAND_CAPACITY);
         let change_sink = Arc::new(OnceLock::new());
-        tauri::async_runtime::spawn(run_actor(
+        crate::runtime::spawn(run_actor(
             receiver,
             sender.clone(),
             storage_root,
@@ -708,7 +708,7 @@ fn schedule_publish(
     generation: u64,
     delay: Duration,
 ) {
-    tauri::async_runtime::spawn(async move {
+    crate::runtime::spawn(async move {
         tokio::time::sleep(delay).await;
         let _ = sender
             .send(Command::Publish {
@@ -870,7 +870,7 @@ fn rebuild_peer_authority(active: &HashMap<ProjectId, ActiveProject>) {
     // outbound sync here would turn otherwise-live updates into a five-minute Convex fallback.
     if let Ok(identity) = super::identity::get_or_init() {
         if has_remote_endpoint(&endpoint_ids, &identity.public().device_id) {
-            tauri::async_runtime::spawn(async {
+            crate::runtime::spawn(async {
                 if let Err(error) = super::net::start().await {
                     eprintln!("[collab] peer endpoint unavailable: {error}");
                 }
@@ -1692,7 +1692,7 @@ async fn run_actor(
                     if !peers.is_empty() {
                         let _ = super::net::start().await;
                         let sync_project = project_id.as_str().to_owned();
-                        tauri::async_runtime::spawn(async move {
+                        crate::runtime::spawn(async move {
                             for peer in peers {
                                 let _ = super::net::sync(&sync_project, &peer).await;
                             }
@@ -1917,7 +1917,7 @@ async fn run_actor(
                                 .map(|device| device.endpoint_id.clone())
                                 .collect();
                             let sync_project = project_id.clone();
-                            tauri::async_runtime::spawn(async move {
+                            crate::runtime::spawn(async move {
                                 for peer in peers {
                                     let _ = super::net::sync(&sync_project, &peer).await;
                                 }
@@ -2614,8 +2614,8 @@ mod tests {
         registration_arguments, roster_allows_peer_write, CachedRoster, CloseProject,
         CollabService, OpenProject, ProjectAccess, ProjectRole, RosterDevice, MAX_PUBLISH_RETRY,
     };
-    use crate::collab::ids::OpaqueToken;
-    use crate::collab::ops::{CollabOp, OperationBatch, SurfaceEntryKind};
+    use crate::ids::OpaqueToken;
+    use crate::ops::{CollabOp, OperationBatch, SurfaceEntryKind};
     use std::time::{Duration, Instant};
 
     fn add_batch() -> OperationBatch {
@@ -2649,7 +2649,7 @@ mod tests {
             .apply("viewer-project".into(), add_batch())
             .await
             .expect_err("read only");
-        assert_eq!(error.code, crate::collab::error::CollabErrorCode::ReadOnly);
+        assert_eq!(error.code, crate::error::CollabErrorCode::ReadOnly);
     }
 
     #[tokio::test]

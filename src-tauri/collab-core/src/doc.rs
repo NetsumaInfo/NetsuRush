@@ -548,7 +548,7 @@ pub(crate) fn projection_media_hashes(
 ) -> std::collections::HashSet<String> {
     fn add_asset(
         hashes: &mut std::collections::HashSet<String>,
-        asset: &crate::collab::ops::MediaAsset,
+        asset: &crate::ops::MediaAsset,
     ) {
         if let Some(hash) = &asset.content_hash {
             hashes.insert(hash.clone());
@@ -665,7 +665,7 @@ mod path_tests {
 
     #[test]
     fn closing_the_last_lease_removes_renderer_media_authority() {
-        let token = crate::collab::ids::OpaqueToken::generate().expect("token");
+        let token = crate::ids::OpaqueToken::generate().expect("token");
         let project_id = format!("close-media-{}", token.as_str());
         projection(&project_id).expect("open document");
         assert!(open_media_hashes(&project_id)

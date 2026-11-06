@@ -385,7 +385,7 @@ fn storage(error: rusqlite::Error) -> CollabError {
 #[cfg(test)]
 mod tests {
     use super::{DurableEnvelope, ProjectStore};
-    use crate::collab::ids::OpaqueToken;
+    use crate::ids::OpaqueToken;
 
     fn database_path() -> std::path::PathBuf {
         std::env::temp_dir().join(format!(

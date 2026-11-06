@@ -1,0 +1,53 @@
+[package]
+name = "netsurush-collab"
+version = "0.4.2"
+description = "NetsuRush collaborative projects engine: CRDT document, keys, peer-to-peer transport, blob store"
+authors = ["Haim Faraj"]
+license = "AGPL-3.0-only"
+repository = "https://github.com/NetsumaInfo/NetsuRush"
+edition = "2021"
+# Raised for iroh 1.x (see the app crate): the old floor made cargo resolve iroh 0.29.
+rust-version = "1.85"
+
+[lib]
+name = "netsurush_collab"
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+base64 = "0.22"
+# Device identity. The Ed25519 key IS the iroh identity — the same 32 secret bytes — so it is
+# generated once and never regenerated. The X25519 key is a SEPARATE exchange key: no key material
+# is derived from the Ed25519 identity.
+ed25519-dalek = "2.1"
+x25519-dalek = { version = "2.0", features = ["static_secrets"] }
+# Secrets come straight from the OS CSPRNG. `rand` is deliberately absent: ed25519-dalek 2 speaks
+# rand_core 0.6 while rand 0.9 speaks 0.9, and mixing the two does not compile.
+getrandom = "0.3"
+zeroize = "1.8"
+# Peer-to-peer transport: QUIC dialled by public key, with NAT traversal and a relay fallback. The
+# endpoint is built from the SAME persisted Ed25519 secret as the device identity, so the key a
+# peer allowlists never changes.
+iroh = "1"
+# Tasks run on the host's runtime (`runtime::install`); the core never builds one of its own — a
+# second runtime next to the host's would deadlock the endpoint.
+tokio = { version = "1.53", features = ["sync", "rt", "macros", "time"] }
+loro = "1.13.9"
+hpke = { version = "0.14.0", default-features = false, features = ["alloc", "getrandom", "x25519", "chacha"] }
+chacha20poly1305 = "0.11.0"
+hkdf = "0.13.0"
+sha2 = "0.11.0"
+blake3 = "1.8.6"
+rand_core = { version = "0.6", features = ["getrandom"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  # DPAPI (CryptProtectData/CryptUnprotectData): at-rest protection of the collaborative key ring,
+  # scoped to the current Windows account.
+  "Win32_Security_Cryptography",
+  "Win32_Storage_FileSystem",
+] }
+windows-core = "0.61"

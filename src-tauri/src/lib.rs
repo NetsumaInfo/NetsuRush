@@ -664,7 +664,7 @@ pub fn run() {
         // Range-capable reader for a shared document's media. Its bytes live in the shell's blob
         // store, never on disk where the core could open them.
         .register_uri_scheme_protocol("collab", |_context, request| {
-            collab::blobs::protocol_response(request)
+            collab::media_protocol::protocol_response(request)
         })
         .on_page_load(|_webview, _payload| {
             #[cfg(target_os = "windows")]
@@ -680,7 +680,7 @@ pub fn run() {
         .manage(CoreProcess(Mutex::new(None)))
         .manage(FilePathBridge(Mutex::new(std::collections::HashSet::new())))
         .manage(state::AppState::new())
-        .manage(collab::service::CollabService::spawn())
+        .manage(collab::spawn_service())
         .invoke_handler(tauri::generate_handler![
             nr_attach_file_paths,
             nr_pick_trusted_files,

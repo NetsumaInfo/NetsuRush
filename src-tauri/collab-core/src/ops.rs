@@ -170,7 +170,7 @@ impl MediaAsset {
     }
 }
 
-pub(crate) fn validate_mime(value: &str) -> Result<(), CollabError> {
+pub fn validate_mime(value: &str) -> Result<(), CollabError> {
     validate_text("media.mime", value, 255)?;
     let mut parts = value.split('/');
     let valid_token = |part: &str| {

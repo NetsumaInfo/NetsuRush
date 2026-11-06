@@ -7,8 +7,8 @@
 //! * an **X25519** exchange key, used later to wrap project keys with HPKE. It is generated
 //!   independently: no key material is derived from the Ed25519 identity.
 //!
-//! Both secrets are protected at rest with DPAPI, scoped to the current Windows account, and live
-//! in a single file replaced atomically.
+//! Both secrets are protected at rest by the installed `SecretVault` (DPAPI, scoped to the current
+//! Windows account, by default there) and live in a single file replaced atomically.
 //!
 //! **A lost or damaged key ring is a hard, visible error.** Regenerating an identity silently would
 //! look like a brand-new device to every peer: it would drop off every allowlist, lose access to
@@ -28,12 +28,10 @@ use serde::{Deserialize, Serialize};
 use x25519_dalek::{PublicKey as ExchangePublic, StaticSecret as ExchangeSecret};
 use zeroize::Zeroizing;
 
+use crate::vault;
+
 /// Key-ring format. A file carrying anything else is refused, never rewritten.
 const RING_VERSION: u32 = 1;
-
-/// DPAPI optional entropy. Ties the ciphertext to this purpose, so a blob lifted from another
-/// NetsuRush file cannot be unprotected as an identity.
-const DPAPI_ENTROPY: &[u8] = b"NetsuRush.collab.device-identity.v1";
 
 const SECRET_LEN: usize = 64; // 32 bytes of Ed25519 seed followed by 32 bytes of X25519 scalar
 
@@ -47,8 +45,10 @@ pub enum IdentityError {
     /// Kept apart from `Corrupt` so the user is not told a healthy key ring is damaged.
     Internal(String),
     Dpapi(String),
-    /// At-rest protection is unavailable, so no secret is written. NetsuRush ships on Windows only;
-    /// this arm exists so a non-Windows build fails loudly instead of storing a bare secret.
+    /// A host-provided vault refused to protect or unprotect a secret.
+    Vault(String),
+    /// No vault is available, so no secret is written. A platform without a default vault fails
+    /// loudly until the host installs one, instead of storing a bare secret.
     #[cfg_attr(windows, allow(dead_code))]
     Unsupported,
 }
@@ -64,7 +64,8 @@ impl std::fmt::Display for IdentityError {
                 "device identity was written by a newer build (format {found}, this build reads {RING_VERSION})"
             ),
             Self::Dpapi(what) => write!(f, "device identity could not be unprotected: {what}"),
-            Self::Unsupported => write!(f, "device identity requires Windows DPAPI"),
+            Self::Vault(what) => write!(f, "device identity could not be unprotected: {what}"),
+            Self::Unsupported => write!(f, "device identity requires a secret vault"),
         }
     }
 }
@@ -351,86 +352,12 @@ pub(crate) fn exchange_secret_bytes() -> Result<Zeroizing<[u8; 32]>, IdentityErr
     Ok(Zeroizing::new(get_or_init()?.exchange_scalar()))
 }
 
-#[cfg(windows)]
 fn protect(secret: &[u8]) -> Result<Vec<u8>, IdentityError> {
-    dpapi::run(secret, dpapi::Direction::Protect)
+    vault::current().protect(secret)
 }
 
-#[cfg(windows)]
 fn unprotect(blob: &[u8]) -> Result<Zeroizing<Vec<u8>>, IdentityError> {
-    dpapi::run(blob, dpapi::Direction::Unprotect).map(Zeroizing::new)
-}
-
-#[cfg(not(windows))]
-fn protect(_secret: &[u8]) -> Result<Vec<u8>, IdentityError> {
-    Err(IdentityError::Unsupported)
-}
-
-#[cfg(not(windows))]
-fn unprotect(_blob: &[u8]) -> Result<Zeroizing<Vec<u8>>, IdentityError> {
-    Err(IdentityError::Unsupported)
-}
-
-#[cfg(windows)]
-mod dpapi {
-    use super::{IdentityError, DPAPI_ENTROPY};
-    use windows::Win32::Foundation::{LocalFree, HLOCAL};
-    use windows::Win32::Security::Cryptography::{
-        CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
-    };
-
-    pub enum Direction {
-        Protect,
-        Unprotect,
-    }
-
-    /// One body for both directions: the two DPAPI calls take and return the same blob shape, and
-    /// the output buffer must be released with `LocalFree` either way.
-    pub fn run(input: &[u8], direction: Direction) -> Result<Vec<u8>, IdentityError> {
-        let input_blob = CRYPT_INTEGER_BLOB {
-            cbData: input.len() as u32,
-            pbData: input.as_ptr() as *mut u8,
-        };
-        let entropy_blob = CRYPT_INTEGER_BLOB {
-            cbData: DPAPI_ENTROPY.len() as u32,
-            pbData: DPAPI_ENTROPY.as_ptr() as *mut u8,
-        };
-        let mut output = CRYPT_INTEGER_BLOB::default();
-
-        // SAFETY: both input blobs point at live slices for the duration of the call, and the
-        // output buffer allocated by DPAPI is copied then freed before returning.
-        let result = unsafe {
-            match direction {
-                Direction::Protect => CryptProtectData(
-                    &input_blob,
-                    None,
-                    Some(&entropy_blob),
-                    None,
-                    None,
-                    CRYPTPROTECT_UI_FORBIDDEN,
-                    &mut output,
-                ),
-                Direction::Unprotect => CryptUnprotectData(
-                    &input_blob,
-                    None,
-                    Some(&entropy_blob),
-                    None,
-                    None,
-                    CRYPTPROTECT_UI_FORBIDDEN,
-                    &mut output,
-                ),
-            }
-        };
-        result.map_err(|err| IdentityError::Dpapi(err.message().to_string()))?;
-
-        // SAFETY: DPAPI reports how many bytes it wrote and owns the buffer until `LocalFree`.
-        let bytes =
-            unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec() };
-        unsafe {
-            let _ = LocalFree(Some(HLOCAL(output.pbData as *mut _)));
-        }
-        Ok(bytes)
-    }
+    vault::current().unprotect(blob)
 }
 
 #[cfg(test)]

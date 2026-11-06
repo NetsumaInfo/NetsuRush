@@ -1,19 +1,14 @@
-//! Collaborative projects (`docs/collab.md`).
-//!
-//! The Rust side is the single authority for collaborative state: it owns the Loro document, the
-//! iroh endpoint, durable outbox, blob store and every secret. Renderers receive total
-//! projections and submit typed operations; they never receive key material or mutable CRDT access.
+//! Tauri glue for collaborative projects. The engine lives in the `netsurush-collab` crate
+//! (`docs/collab.md`); this module only adapts it to the webview — commands and the media protocol.
 
-pub mod blobs;
 pub mod commands;
-pub mod convex;
-pub mod crypto;
-pub mod device;
-pub mod doc;
-pub mod error;
-pub mod identity;
-pub mod ids;
-pub mod net;
-pub mod ops;
-pub mod service;
-pub mod store;
+pub mod media_protocol;
+
+pub use netsurush_collab::{blobs, service};
+
+/// Starts the engine on Tauri's own tokio runtime, the one the webview commands already run on.
+pub fn spawn_service() -> service::CollabService {
+    let tauri::async_runtime::RuntimeHandle::Tokio(handle) = tauri::async_runtime::handle();
+    netsurush_collab::runtime::install(handle);
+    service::CollabService::spawn()
+}

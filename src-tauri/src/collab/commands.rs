@@ -1,10 +1,10 @@
 use tauri::{AppHandle, Emitter as _, State};
 
-use super::blobs::Manifest;
-use super::doc::{ApplyResult, ProjectProjection};
-use super::error::CollabError;
-use super::ops::OperationBatch;
-use super::service::{
+use netsurush_collab::blobs::Manifest;
+use netsurush_collab::doc::{ApplyResult, ProjectProjection};
+use netsurush_collab::error::CollabError;
+use netsurush_collab::ops::OperationBatch;
+use netsurush_collab::service::{
     AuthConfiguration, ChangeMemberRole, CloseProject, CollabService, CreatedProject,
     InviteMembers, OpenProject, ProjectSession, ProjectStatus, RemoveMember, RespondInvite,
 };
@@ -34,9 +34,9 @@ pub struct ResolveMediaResult {
 const CHANGED_EVENT: &str = "nr-collab-changed";
 
 #[tauri::command]
-pub fn collab_device_identity() -> Result<super::identity::DeviceIdentityPublic, CollabError> {
+pub fn collab_device_identity() -> Result<netsurush_collab::identity::DeviceIdentityPublic, CollabError> {
     let identity =
-        super::identity::get_or_init().map_err(|error| CollabError::storage(error.to_string()))?;
+        netsurush_collab::identity::get_or_init().map_err(|error| CollabError::storage(error.to_string()))?;
     Ok(identity.public().clone())
 }
 
@@ -164,21 +164,21 @@ pub async fn collab_media_import(
     service: State<'_, CollabService>,
     request: ImportMediaRequest,
 ) -> Result<Manifest, CollabError> {
-    let project_id = super::ids::ProjectId::parse(request.project_id.clone())?;
-    super::ops::validate_mime(&request.mime)?;
+    let project_id = netsurush_collab::ids::ProjectId::parse(request.project_id.clone())?;
+    netsurush_collab::ops::validate_mime(&request.mime)?;
     service.authorize_media_import(request.project_id).await?;
     let path =
-        super::blobs::consume_import_grant(&project_id, &request.grant).map_err(|error| {
+        netsurush_collab::blobs::consume_import_grant(&project_id, &request.grant).map_err(|error| {
             CollabError::new(
-                super::error::CollabErrorCode::Authorization,
+                netsurush_collab::error::CollabErrorCode::Authorization,
                 error.to_string(),
             )
         })?;
     tauri::async_runtime::spawn_blocking(move || {
         let source = path
             .to_str()
-            .ok_or_else(|| super::blobs::BlobError::Io("media path is not valid Unicode".into()))?;
-        super::blobs::put(source, &request.mime)
+            .ok_or_else(|| netsurush_collab::blobs::BlobError::Io("media path is not valid Unicode".into()))?;
+        netsurush_collab::blobs::put(source, &request.mime)
     })
     .await
     .map_err(|error| CollabError::storage(error.to_string()))?
@@ -206,7 +206,7 @@ pub async fn collab_media_path(
     project_id: String,
     hash: String,
 ) -> Result<Option<String>, CollabError> {
-    let authorised = super::doc::open_media_hashes(&project_id)
+    let authorised = netsurush_collab::doc::open_media_hashes(&project_id)
         .map_err(|error| CollabError::validation(error.to_string()))?
         .is_some_and(|hashes| hashes.contains(&hash));
     if !authorised {
@@ -214,7 +214,7 @@ pub async fn collab_media_path(
             "media is not part of the open project",
         ));
     }
-    let path = super::blobs::path_for(&hash).map_err(|error| CollabError::validation(error.to_string()))?;
+    let path = netsurush_collab::blobs::path_for(&hash).map_err(|error| CollabError::validation(error.to_string()))?;
     Ok(path
         .is_file()
         .then(|| path.to_string_lossy().into_owned()))
@@ -225,7 +225,7 @@ pub async fn collab_media_resolve(
     service: State<'_, CollabService>,
     request: ResolveMediaRequest,
 ) -> Result<ResolveMediaResult, CollabError> {
-    super::blobs::path_for(&request.asset.hash)
+    netsurush_collab::blobs::path_for(&request.asset.hash)
         .map_err(|error| CollabError::validation(error.to_string()))?;
     if request.asset.mime.is_empty()
         || request.asset.mime.len() > 255
@@ -236,8 +236,8 @@ pub async fn collab_media_resolve(
     let sources = service
         .media_sources(request.project_id.clone(), request.asset.hash.clone())
         .await?;
-    if super::blobs::has(&request.asset.hash) {
-        super::blobs::store_manifest(&request.asset)
+    if netsurush_collab::blobs::has(&request.asset.hash) {
+        netsurush_collab::blobs::store_manifest(&request.asset)
             .map_err(|error| CollabError::storage(error.to_string()))?;
         return Ok(ResolveMediaResult {
             status: "available",
@@ -245,7 +245,7 @@ pub async fn collab_media_resolve(
         });
     }
     for peer in sources.peers {
-        if super::net::fetch_blob(
+        if netsurush_collab::net::fetch_blob(
             &request.project_id,
             &peer,
             &request.asset.hash,
@@ -254,7 +254,7 @@ pub async fn collab_media_resolve(
         .await
         .is_ok()
         {
-            super::blobs::store_manifest(&request.asset)
+            netsurush_collab::blobs::store_manifest(&request.asset)
                 .map_err(|error| CollabError::storage(error.to_string()))?;
             return Ok(ResolveMediaResult {
                 status: "available",

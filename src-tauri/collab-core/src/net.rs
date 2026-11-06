@@ -265,7 +265,7 @@ async fn endpoint() -> Result<&'static Endpoint, String> {
                 .bind()
                 .await
                 .map_err(|err| format!("endpoint: {err}"))?;
-            tauri::async_runtime::spawn(accept_loop(endpoint.clone()));
+            crate::runtime::spawn(accept_loop(endpoint.clone()));
             Ok::<Endpoint, String>(endpoint)
         })
         .await
@@ -274,7 +274,7 @@ async fn endpoint() -> Result<&'static Endpoint, String> {
 /// Accepts connections forever, refusing anyone outside the allowlist before reading any payload.
 async fn accept_loop(endpoint: Endpoint) {
     while let Some(incoming) = endpoint.accept().await {
-        tauri::async_runtime::spawn(async move {
+        crate::runtime::spawn(async move {
             let Ok(connection) = incoming.await else {
                 return;
             };
@@ -419,7 +419,7 @@ pub fn request_sync(project_id: String, peer: String) {
         if let Some(pending) = requests.get_mut(&key) { *pending = true; return; }
         requests.insert(key.clone(), false);
     }
-    tauri::async_runtime::spawn(async move {
+    crate::runtime::spawn(async move {
         loop {
             let result = sync(&key.0, &key.1).await;
             let again = {
