@@ -9,6 +9,7 @@ import type { ProjectRole, SurfaceEntryProjection } from "../types";
 import { collectionBackend, rememberCollectionRole } from "./session";
 import { collabErrorText } from "../errors";
 import { collabFailure } from "../failure";
+import { resolvePhoneSource } from "./phoneSource";
 
 type Access = { userId: string; role: ProjectRole; canDeleteOthers: boolean;
   entries: Array<{ entryId: string; contributorId: string; removed: boolean }> };
@@ -67,9 +68,11 @@ export function useSharedCollection(local: Collection | null) {
           const asset = entry.media.primary?.primary;
           const hash = asset?.contentHash;
           const path = hash ? await mediaPath(projectId, hash) : null;
+          const phone = hash ? null : await resolvePhoneSource(fields);
           const duration = typeof fields.duration === "number" && Number.isFinite(fields.duration) ? Math.max(0, fields.duration) : 0;
-          shots.push({ id: authority.entryId, path: path ?? "", name: typeof fields.name === "string" ? fields.name : "",
-            in: 0, out: duration, fps: typeof fields.fps === "number" ? fields.fps : undefined,
+          shots.push({ id: authority.entryId, path: path ?? phone?.path ?? "", name: typeof fields.name === "string" ? fields.name : "",
+            in: phone?.in ?? 0, out: phone?.out ?? duration, inFrame: phone?.inFrame, outFrame: phone?.outFrame,
+            fps: typeof fields.fps === "number" ? fields.fps : undefined,
             tags: Array.isArray(fields.tags) ? fields.tags.filter((v): v is string => typeof v === "string") : [],
             note: typeof fields.note === "string" ? fields.note : "", label: typeof fields.label === "string" ? fields.label : null,
             rating: typeof fields.rating === "number" ? fields.rating : 0, addedAt: typeof fields.addedAt === "number" ? fields.addedAt : 0,

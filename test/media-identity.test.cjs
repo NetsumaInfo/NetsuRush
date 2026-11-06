@@ -114,3 +114,21 @@ test('without a witness the old staleness rule stands', () => {
     db.close();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('liveBySignature finds the live file recorded with a signature, and only one of the right size', () => {
+  const dir = workdir();
+  try {
+    const file = write(dir, 'rush.mp4', FIXTURE);
+    const gone = path.join(dir, 'gone.mp4');
+    const sig = mediaIdent.signature(file).sig;
+    const db = identDb([
+      { path: gone, sig, size: FIXTURE.length },
+      { path: file, sig, size: FIXTURE.length },
+    ]);
+    assert.equal(mediaIdent.liveBySignature(sig, FIXTURE.length, db), file);
+    assert.equal(mediaIdent.liveBySignature(sig, FIXTURE.length + 1, db), null);
+    assert.equal(mediaIdent.liveBySignature('', FIXTURE.length, db), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

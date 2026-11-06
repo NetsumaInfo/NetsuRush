@@ -508,6 +508,7 @@ const collections: CollectionsApi = {
   offline: (id) => call("collections:offline", [id]),
   relinkPath: (id, oldPath, newPath) => call("collections:relinkPath", [id, oldPath, newPath]),
   relinkDir: (id, dir) => call("collections:relinkDir", [id, dir]),
+  findBySignature: (sig, size) => call("collections:findBySignature", [sig, size]),
 };
 
 const library: LibraryApi = {

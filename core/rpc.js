@@ -29,6 +29,7 @@ const audioLang = require("./audioLang"); // normalisation des étiquettes de la
 const wallpaper = require("./wallpaper");
 const { sanitizeName } = require("./utils");
 const { createCollectionStore } = require("./collections"); // dossiers de plans gardés (bibliothèque)
+const mediaIdent = require("./mediaIdent"); // signature de contenu : retrouver un rush nommé par le téléphone
 const { createCollectionArchive } = require("./collectionArchive"); // archivage disque d'une collection + changement de dossier
 const { createCollectionSharing } = require("./collectionSharing");
 const { createArchiveQueue } = require("./archiveQueue"); // archivages différés (upscale = GPU pris longtemps)
@@ -908,6 +909,8 @@ function createRpc() {
     "collections:offline": ([id]) => collectionStore.offlineShots(id),
     "collections:relinkPath": ([id, oldPath, newPath]) => collectionStore.relinkPath(id, oldPath, newPath),
     "collections:relinkDir": ([id, dir]) => collectionStore.relinkDir(id, dir),
+    // Rush nommé par un autre appareil (le téléphone) : il ne connaît que la signature de contenu.
+    "collections:findBySignature": ([sig, size]) => ({ path: mediaIdent.liveBySignature(String(sig || ""), Number(size) || 0) }),
 
     // Bibliothèque de rushs importés. Aucun appel Resolve → ni guarded() ni rOp() (contrairement aux
     // canaux resolve:*) : ces lectures/écritures marchent logiciel fermé, c'est tout l'intérêt.

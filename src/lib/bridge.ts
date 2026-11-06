@@ -1819,6 +1819,8 @@ export interface CollectionsApi {
   offline(id: string): Promise<{ ok: boolean; missing?: OfflineMedia[]; offline?: number; total?: number; error?: string }>;
   relinkPath(id: string, oldPath: string, newPath: string): Promise<{ ok: boolean; relinked?: number; error?: string }>;
   relinkDir(id: string, dir: string): Promise<{ ok: boolean; relinked?: number; error?: string }>;
+  // Rush local qui porte cette signature de contenu (`nrident1`), pour un plan venu du téléphone.
+  findBySignature(sig: string, size: number): Promise<{ path: string | null }>;
 }
 
 // ---- Bibliothèque de rushs importés -----------------------------------------------------------
@@ -3663,6 +3665,7 @@ const mock: NrApi = {
       offline: async () => ({ ok: true, missing: [], offline: 0, total: 0 }),
       relinkPath: async () => ({ ok: true, relinked: 0 }),
       relinkDir: async () => ({ ok: true, relinked: 0 }),
+      findBySignature: async () => ({ path: null }),
     } satisfies CollectionsApi;
   })(),
   // Mock navigateur : bibliothèque de rushs en localStorage. Pas de sonde ni de scan de dossier hors

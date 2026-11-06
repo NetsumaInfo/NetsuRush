@@ -199,7 +199,23 @@ function matchByContent(filePath, candidates, db = sharedDb(), cap = 8) {
   return null;
 }
 
+/**
+ * A file that EXISTS on disk and was recorded with this signature, or null.
+ *
+ * Another device (the phone) names a rush only by its signature: it never knows our paths. Size is
+ * checked against the live file so a rush rewritten in place since it was recorded is not taken.
+ */
+function liveBySignature(sig, size, db = sharedDb()) {
+  if (!sig || !size) return null;
+  for (const row of query(db, 'SELECT file_path FROM media_ident_v1 WHERE sig=? AND size=? LIMIT 32', [sig, size])) {
+    const candidate = String(row.file_path || '');
+    const st = candidate ? fileStat(candidate) : null;
+    if (st && st.size === size) return candidate;
+  }
+  return null;
+}
+
 module.exports = {
   pathKey, fileStat, signature, identRow, twinPaths, sameBytesAsCached,
-  sharedDb, recordedIdent, liveTwin, matchByContent, CHUNK,
+  sharedDb, recordedIdent, liveTwin, liveBySignature, matchByContent, CHUNK,
 };
