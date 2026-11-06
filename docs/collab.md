@@ -135,7 +135,7 @@ retains the existing durable outbox and its independent schedule.
    `projectId`, so `listBindings` can answer after a restart.
 3. **Bridge the document.** Diff the module's model into `CollabOp`s, project the native projection
    back into it, and import its local media. The operation contract lives in
-   `src/lib/collab/types.ts` and `src-tauri/src/collab/ops.rs`; a module whose shape it cannot
+   `src/lib/collab/types.ts` and `src-tauri/collab-core/src/ops.rs`; a module whose shape it cannot
    express adds its own operations to both, and its own reader to `blobs.rs#subject_data` so its
    media can be authorised by name.
 4. **Mount the shared UI.** `CollaborationDialog` (invite, roles, rotation, leave/delete) and
@@ -144,9 +144,29 @@ retains the existing durable outbox and its independent schedule.
    two roles sets `memberRoles={false}` and owns that choice itself, so it is never settable in two
    places; removing a member and cancelling an invitation stay in the dialog either way.
 
+## Crate layout
+
+The engine is a workspace crate, `src-tauri/collab-core` (package `netsurush-collab`, lib
+`netsurush_collab`), so it can also be compiled for Android (`cargo ndk -t arm64-v8a check -p
+netsurush-collab`). It holds `blobs`, `convex`, `crypto`, `device`, `doc`, `error`, `identity`,
+`ids`, `net`, `ops`, `service`, `store` and `surface_doc`, and must never depend on `tauri`
+(`cargo tree -p netsurush-collab` shows no tauri crate).
+
+The app crate keeps only the Tauri glue in `src-tauri/src/collab/`: the `#[tauri::command]`
+wrappers (`commands.rs`), the `collab://` media protocol (`media_protocol.rs`, which speaks
+`tauri::http`) and the `nr-collab-changed` event, wired through `CollabService::attach_change_sink`.
+`collab::spawn_service()` installs Tauri's tokio handle with `netsurush_collab::runtime::install`
+before starting the service; the core spawns every background task on that handle and never builds
+a runtime of its own.
+
+Secrets at rest go through the `SecretVault` trait (`vault.rs`): `protect(&[u8]) -> Vec<u8>` and
+`unprotect(&[u8]) -> Zeroizing<Vec<u8>>`. Windows defaults to `DpapiVault` (unchanged on-disk
+format); other platforms refuse with `IdentityError::Unsupported` until the host calls
+`vault::install` with its own vault, before the first secret is read or written.
+
 ## Runtime architecture
 
-`src-tauri/src/collab/service.rs` runs one actor for the process. It owns every open Loro document,
+`src-tauri/collab-core/src/service.rs` runs one actor for the process. It owns every open Loro document,
 project role, key epoch, local SQLite store, outbox, peer roster, media-retention pins, and Convex
 client. The actor serializes document mutations so two renderer windows cannot race the same project.
 
