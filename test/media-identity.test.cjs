@@ -132,3 +132,25 @@ test('liveBySignature finds the live file recorded with a signature, and only on
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('remember writes the row python would write, so liveBySignature finds the file at once', () => {
+  const dir = workdir();
+  try {
+    const file = write(dir, 'received.mp4', FIXTURE);
+    const dbPath = path.join(dir, 'ident.db');
+    const ident = mediaIdent.remember(file, { dbPath });
+    assert.equal(ident.sig, FIXTURE_SIG);
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    const row = db.prepare('SELECT file_path, path_key, sig, size FROM media_ident_v1').get();
+    assert.deepEqual({ ...row }, { file_path: file, path_key: mediaIdent.pathKey(file), sig: FIXTURE_SIG, size: FIXTURE.length });
+    assert.equal(mediaIdent.liveBySignature(FIXTURE_SIG, FIXTURE.length, db), file);
+    db.close();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('remember refuses a file it cannot read instead of recording nothing silently', () => {
+  const dir = workdir();
+  try {
+    assert.throws(() => mediaIdent.remember(path.join(dir, 'missing.mp4'), { dbPath: path.join(dir, 'ident.db') }), /cannot read/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

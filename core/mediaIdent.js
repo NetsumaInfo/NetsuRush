@@ -1,5 +1,5 @@
 // @ts-check
-// Node side of the media identity table — READ-ONLY twin of `python/nrident.py`.
+// Node side of the media identity table — read-side twin of `python/nrident.py`.
 //
 // The caches that matter (shot cuts, embeddings, faces, transcripts) are keyed by `file_path`, so a
 // rush copied to another drive or simply renamed looks brand new and costs its analysis again.
@@ -12,8 +12,10 @@
 // That framing is a CONTRACT with python/nrident.py#signature: change it here and the two stop
 // recognising the same file (both sides are pinned by a shared fixture in the tests).
 //
-// Nothing here writes: the identity table is refreshed by python on the next real detection or
-// indexing pass. A miss only costs a hash, never correctness.
+// Reading is all this module does on the hot path: the identity table is refreshed by python on the
+// next real detection or indexing pass. A miss only costs a hash, never correctness. The one writer
+// here is `remember`, for a file the app itself has just created (a rush received from the phone):
+// waiting for the next analysis would leave the phone's shots unresolved until then.
 
 const path = require('path');
 const fs = require('fs');
@@ -69,15 +71,29 @@ function signature(filePath) {
   return { sig: `s1:${st.size}:${h.digest('hex').slice(0, 24)}`, size: st.size, mtime: st.mtime };
 }
 
-// Shared read-only handle on the cache database. Same path as python/detect.py#db_path — hard-coded
-// there, so it does not follow the relocatable cache folder either.
+// Same path as python/detect.py#db_path — hard-coded there, so it does not follow the relocatable
+// cache folder either.
+function defaultDbPath() {
+  return path.join(os.homedir(), '.netsurush', 'netsurush.db');
+}
+
+// Same DDL as python/nrident.py#DDL: whoever runs first creates the table, the other finds it.
+const DDL = [
+  'CREATE TABLE IF NOT EXISTS media_ident_v1(file_path TEXT PRIMARY KEY, path_key TEXT, sig TEXT, size INTEGER, mtime REAL, seen_at REAL)',
+  'CREATE INDEX IF NOT EXISTS media_ident_v1_sig ON media_ident_v1(sig)',
+  'CREATE INDEX IF NOT EXISTS media_ident_v1_key ON media_ident_v1(path_key)',
+  'CREATE INDEX IF NOT EXISTS media_ident_v1_size ON media_ident_v1(size)',
+];
+const WRITE_BUSY_TIMEOUT_MS = 5000; // python may hold the write lock during an indexing pass
+
+// Shared read-only handle on the cache database.
 /** @type {any} */
 let handle = null;   // DatabaseSync | null (not opened yet) | false (unavailable)
 function sharedDb() {
   if (handle === false) return null;
   if (handle) return handle;
   try {
-    const p = path.join(os.homedir(), '.netsurush', 'netsurush.db');
+    const p = defaultDbPath();
     if (!fs.existsSync(p)) return null;  // nothing analysed yet: retry later, never create it here
     const { DatabaseSync } = require('node:sqlite');
     handle = new DatabaseSync(p, { readOnly: true });
@@ -215,7 +231,34 @@ function liveBySignature(sig, size, db = sharedDb()) {
   return null;
 }
 
+/**
+ * Record what `filePath` holds, exactly as python/nrident.py#remember does (same table, same columns),
+ * so a later `liveBySignature` finds the file without waiting for an analysis pass.
+ * Throws when the file cannot be read or the table cannot be written: the caller decides what that costs.
+ * @param {string} filePath
+ * @param {{ ident?: {sig:string,size:number,mtime:number}|null, dbPath?: string }} [options]
+ * @returns {{sig:string,size:number,mtime:number}}
+ */
+function remember(filePath, options = {}) {
+  const ident = options.ident || signature(filePath);
+  if (!ident) throw new Error(`cannot read ${filePath} to record its identity`);
+  const dbPath = options.dbPath || defaultDbPath();
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.exec(`PRAGMA busy_timeout=${WRITE_BUSY_TIMEOUT_MS}`);
+    for (const statement of DDL) db.exec(statement);
+    db.prepare('INSERT OR REPLACE INTO media_ident_v1 (file_path, path_key, sig, size, mtime, seen_at) VALUES (?,?,?,?,?,?)')
+      .run(filePath, pathKey(filePath), ident.sig, ident.size, ident.mtime, Date.now() / 1000);
+  } finally {
+    db.close();
+  }
+  if (handle === false) handle = null; // the table now exists: let the read side try again
+  return ident;
+}
+
 module.exports = {
   pathKey, fileStat, signature, identRow, twinPaths, sameBytesAsCached,
-  sharedDb, recordedIdent, liveTwin, liveBySignature, matchByContent, CHUNK,
+  sharedDb, recordedIdent, liveTwin, liveBySignature, matchByContent, remember, CHUNK,
 };
