@@ -1826,6 +1826,10 @@ export interface CollectionsApi {
   relinkDir(id: string, dir: string): Promise<{ ok: boolean; relinked?: number; error?: string }>;
   // Rush local qui porte cette signature de contenu (`nrident1`), pour un plan venu du téléphone.
   findBySignature(sig: string, size: number): Promise<{ path: string | null }>;
+  // Rush received whole from the phone: copied out of the collaboration blob store into the rush
+  // library (folder `folderName`), identity recorded. `duplicate` = the PC already held those bytes.
+  importPhoneRush(request: { sourcePath: string; name: string; sig?: string; folderName: string }):
+    Promise<{ ok: boolean; path?: string; duplicate?: boolean; signatureMatches?: boolean; error?: string }>;
 }
 
 // ---- Bibliothèque de rushs importés -----------------------------------------------------------
@@ -3672,6 +3676,7 @@ const mock: NrApi = {
       relinkPath: async () => ({ ok: true, relinked: 0 }),
       relinkDir: async () => ({ ok: true, relinked: 0 }),
       findBySignature: async () => ({ path: null }),
+      importPhoneRush: async () => ({ ok: false, error: i18n.t("common:mock.archiveUnavailable") }),
     } satisfies CollectionsApi;
   })(),
   // Mock navigateur : bibliothèque de rushs en localStorage. Pas de sonde ni de scan de dossier hors

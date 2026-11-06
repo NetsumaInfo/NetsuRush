@@ -507,6 +507,20 @@ The phone signs in to that deployment with the same account, registers its devic
 project `p` as an editor of surface `collection`. Shots sorted without media carry `sourceSig`,
 `inFrame`, `outFrame` and `fps` (`src/lib/collab/collection/phoneSource.ts`).
 
+**Originals** (`wholeRush: true`). In "originals" mode the phone also sends rushes whole, as entries
+`ci_r_<rushId>` with the file as `primary` media and the same `sourceSig` its shots cite. They are rushes,
+not shots: the grid skips them (`useSharedCollection`). Once the bytes are in the blob store,
+`phoneRushes.ts` files each one once (the ids are remembered per project in `localStorage`, one copy at a
+time) through `collections:importPhoneRush` (`core/phoneRushes.js`):
+
+- the file is **copied** out of the blob store into `<data>/rushes/phone` (never linked, so deleting the
+  shared project cannot delete the rush), under a free name;
+- it is added to the rush Library, in the root folder named `collections:phone.name`;
+- its identity is written to `media_ident_v1` with `mediaIdent.remember` (same table and columns as
+  `python/nrident.py#remember`), so `findBySignature` resolves the phone's shots at once instead of after
+  the next analysis pass;
+- bytes the PC already holds under that signature are not copied twice.
+
 ## Limits and residual risks
 
 - The WebView renderer is trusted to display plaintext that the user can already see. A renderer

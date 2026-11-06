@@ -29,6 +29,7 @@ const audioLang = require("./audioLang"); // normalisation des étiquettes de la
 const wallpaper = require("./wallpaper");
 const { sanitizeName } = require("./utils");
 const { createCollectionStore } = require("./collections"); // dossiers de plans gardés (bibliothèque)
+const { createPhoneRushImporter } = require("./phoneRushes"); // rushs reçus en entier du téléphone
 const mediaIdent = require("./mediaIdent"); // signature de contenu : retrouver un rush nommé par le téléphone
 const { createCollectionArchive } = require("./collectionArchive"); // archivage disque d'une collection + changement de dossier
 const { createCollectionSharing } = require("./collectionSharing");
@@ -91,6 +92,7 @@ function createRpc() {
   // Sondes injectées : la bibliothèque met les métas au format Resolve (timecode/résolution/codec) pour
   // que les rushs importés se lisent comme ceux du Media Pool dans la même grille.
   const libraryStore = createLibraryStore(DATA_DIR, { probeMedia: ffmpeg.probeMedia, playInfo: ffmpeg.playInfo });
+  const phoneRushImporter = createPhoneRushImporter({ dataDir: DATA_DIR, libraryStore, mediaIdent, log: (message) => logbus.emit("core", "warn", message) });
   const cutEditsStore = createCutEditsStore(DATA_DIR);
   const notebookStore = createNotebookStore(DATA_DIR);
   const nbFile = createNbFile({ notebookStore, dataDir: DATA_DIR });
@@ -910,6 +912,7 @@ function createRpc() {
     "collections:relinkPath": ([id, oldPath, newPath]) => collectionStore.relinkPath(id, oldPath, newPath),
     "collections:relinkDir": ([id, dir]) => collectionStore.relinkDir(id, dir),
     // Rush nommé par un autre appareil (le téléphone) : il ne connaît que la signature de contenu.
+    "collections:importPhoneRush": ([request]) => phoneRushImporter.importRush(request || {}),
     "collections:findBySignature": ([sig, size]) => ({ path: mediaIdent.liveBySignature(String(sig || ""), Number(size) || 0) }),
 
     // Bibliothèque de rushs importés. Aucun appel Resolve → ni guarded() ni rOp() (contrairement aux

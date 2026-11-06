@@ -10,6 +10,7 @@ import { collectionBackend, rememberCollectionRole } from "./session";
 import { collabErrorText } from "../errors";
 import { collabFailure } from "../failure";
 import { resolvePhoneSource } from "./phoneSource";
+import { forgetRefusedPhoneRushes, isWholeRush, receivePhoneRushes, type PhoneRushArrival } from "./phoneRushes";
 
 type Access = { userId: string; role: ProjectRole; canDeleteOthers: boolean;
   entries: Array<{ entryId: string; contributorId: string; removed: boolean }> };
@@ -34,6 +35,7 @@ export function useSharedCollection(local: Collection | null) {
   useEffect(() => {
     setShared(null); setAccess(null); setError(null); setHiddenCount(0);
     if (!projectId || !id) return;
+    forgetRefusedPhoneRushes(projectId);
     let disposed = false;
     let lease: string | undefined;
     let unsubscribe: (() => void) | undefined;
@@ -56,6 +58,7 @@ export function useSharedCollection(local: Collection | null) {
         const hidden = hiddenIds(projectId);
         const shots: CollectionShot[] = [];
         const missing: Array<{ hash: string; name: string; mime: string; size: number }> = [];
+        const rushes: PhoneRushArrival[] = [];
         // Membership records, not opaque CRDT tombstones, determine whether a shared entry exists.
         for (const authority of roster.entries) {
           if (authority.removed || hidden.has(authority.entryId)) continue;
@@ -68,6 +71,13 @@ export function useSharedCollection(local: Collection | null) {
           const asset = entry.media.primary?.primary;
           const hash = asset?.contentHash;
           const path = hash ? await mediaPath(projectId, hash) : null;
+          // A rush sent whole by the phone is filed in the Library, not drawn as a shot.
+          if (isWholeRush(fields)) {
+            const name = asset?.displayName ?? (typeof fields.name === "string" ? fields.name : "");
+            if (path) rushes.push({ entryId: authority.entryId, path, name, sig: typeof fields.sourceSig === "string" ? fields.sourceSig : undefined });
+            else if (hash && asset && download) missing.push({ hash, name: asset.displayName, mime: asset.mime, size: asset.size });
+            continue;
+          }
           const phone = hash ? null : await resolvePhoneSource(fields);
           const duration = typeof fields.duration === "number" && Number.isFinite(fields.duration) ? Math.max(0, fields.duration) : 0;
           shots.push({ id: authority.entryId, path: path ?? phone?.path ?? "", name: typeof fields.name === "string" ? fields.name : "",
@@ -79,6 +89,7 @@ export function useSharedCollection(local: Collection | null) {
           });
           if (!path && hash && asset && download) missing.push({ hash, name: asset.displayName, mime: asset.mime, size: asset.size });
         }
+        receivePhoneRushes(projectId, rushes, () => schedule(), failed);
         const base = localRef.current;
         const metadata = entries.get("collection")?.fields;
         if (!disposed && base) {

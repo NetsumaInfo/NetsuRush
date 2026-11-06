@@ -509,6 +509,7 @@ const collections: CollectionsApi = {
   relinkPath: (id, oldPath, newPath) => call("collections:relinkPath", [id, oldPath, newPath]),
   relinkDir: (id, dir) => call("collections:relinkDir", [id, dir]),
   findBySignature: (sig, size) => call("collections:findBySignature", [sig, size]),
+  importPhoneRush: (request) => call("collections:importPhoneRush", [request]),
 };
 
 const library: LibraryApi = {
