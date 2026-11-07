@@ -26,7 +26,9 @@ async function phoneFolderId(name: string): Promise<string> {
 }
 
 async function phoneCollectionId(name: string, folderId: string): Promise<string> {
-  const existing = (await collectionApi().list()).find((collection) => collection.phone);
+  const phones = (await collectionApi().list()).filter((collection) => collection.phone);
+  // The shared one first: it is the project the phone already knows.
+  const existing = phones.find((collection) => collection.collaboration?.projectId) ?? phones[0];
   if (existing) return existing.id;
   const saved = await collectionApi().save({ name, folderId, phone: { pairedAt: Date.now() } });
   if (!saved.ok || !saved.id) throw new Error(saved.error || "could not create the phone collection");
@@ -38,7 +40,16 @@ async function phoneCollectionId(name: string, folderId: string): Promise<string
  * Reusing the existing one keeps a single project per account: pairing a second phone shows the
  * same code instead of splitting what the phones sort across two collections.
  */
-export async function preparePhoneCollection(): Promise<{ collectionId: string; projectId: string }> {
+export function preparePhoneCollection(): Promise<{ collectionId: string; projectId: string }> {
+  // One preparation at a time: the dialog's effect can fire twice (React development mode), and two
+  // concurrent runs each found no phone folder and created one.
+  preparing ??= prepare().finally(() => { preparing = null; });
+  return preparing;
+}
+
+let preparing: Promise<{ collectionId: string; projectId: string }> | null = null;
+
+async function prepare() {
   const name = i18n.t("collections:phone.name");
   const collectionId = await phoneCollectionId(name, await phoneFolderId(name));
   const { projectId } = await shareCollection(collectionId);
