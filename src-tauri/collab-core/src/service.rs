@@ -654,6 +654,14 @@ fn checked_project<'a>(
         .ok_or_else(|| CollabError::new(CollabErrorCode::Unavailable, "project is not open"))
 }
 
+/// Every device of the roster but this one. Devices of the same account are peers too: a phone and
+/// a desktop signed in to one account sync and fetch media from each other like two members do.
+fn is_other_device(device: &RosterDevice) -> bool {
+    super::identity::get_or_init()
+        .map(|identity| device.device_id != identity.public().device_id)
+        .unwrap_or(!device.is_current_account)
+}
+
 /// Regroupe les appareils du roster PAR PERSONNE et y joint ce que cette machine a observé.
 ///
 /// La présence d'une personne est celle du plus récemment joint de ses appareils : quelqu'un qui
@@ -1825,7 +1833,7 @@ async fn run_actor(
                                 .roster
                                 .devices
                                 .iter()
-                                .filter(|device| !device.is_current_account)
+                                .filter(|device| is_other_device(device))
                                 .map(|device| device.endpoint_id.clone())
                                 .collect();
                             // One task per peer: an unreachable peer burns its own 30 s timeout
@@ -1861,7 +1869,7 @@ async fn run_actor(
                             .roster
                             .devices
                             .iter()
-                            .filter(|device| !device.is_current_account)
+                            .filter(|device| is_other_device(device))
                             .count(),
                         offline_queued: project.store.latest_pending()?.is_some(),
                         members: member_presence(&project.roster),
@@ -1913,7 +1921,7 @@ async fn run_actor(
                                 .roster
                                 .devices
                                 .iter()
-                                .filter(|device| !device.is_current_account)
+                                .filter(|device| is_other_device(device))
                                 .map(|device| device.endpoint_id.clone())
                                 .collect();
                             let sync_project = project_id.clone();
@@ -2543,7 +2551,7 @@ async fn run_actor(
                             .roster
                             .devices
                             .iter()
-                            .filter(|device| !device.is_current_account)
+                            .filter(|device| is_other_device(device))
                             .map(|device| device.endpoint_id.clone())
                             .collect(),
                         collected_locally: super::blobs::was_collected(&hash),
