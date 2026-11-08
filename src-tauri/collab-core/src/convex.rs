@@ -331,8 +331,17 @@ fn normalize_numbers(value: &mut serde_json::Value) {
     }
 }
 
+/// The whole cause chain: reqwest's own message ("error sending request for url") never says
+/// whether DNS, the TCP connect or TLS failed, and that is the part worth reading.
 fn network(error: reqwest::Error) -> CollabError {
-    CollabError::new(CollabErrorCode::Network, error.to_string())
+    let mut message = error.to_string();
+    let mut source = std::error::Error::source(&error);
+    while let Some(cause) = source {
+        message.push_str(": ");
+        message.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    CollabError::new(CollabErrorCode::Network, message)
 }
 
 #[cfg(test)]
