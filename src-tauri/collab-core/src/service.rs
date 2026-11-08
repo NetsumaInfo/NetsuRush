@@ -18,6 +18,11 @@ use super::store::{DurableEnvelope, ProjectStore};
 
 const COMMAND_CAPACITY: usize = 64;
 const ROSTER_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
+/// How often an open project re-reads the checkpoint and heads other devices published on Convex.
+/// Direct peer-to-peer delivery is the fast path, but it fails on a bad mobile network or behind a
+/// strict NAT; Convex is the store-and-forward path, and it was only read when a project opened —
+/// so a project kept open (the desktop keeps the phone's collection open) never saw those changes.
+const CATCH_UP_INTERVAL: Duration = Duration::from_secs(20);
 const MAX_PUBLISH_RETRY: Duration = Duration::from_secs(15 * 60);
 const MEDIA_NOTICE_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
@@ -247,6 +252,8 @@ struct ActiveProject {
 }
 
 enum Command {
+    /// Re-reads what other devices left on Convex for every open project. See [`CATCH_UP_INTERVAL`].
+    CatchUp,
     ConfigureAuth {
         configuration: AuthConfiguration,
         reply: oneshot::Sender<Result<(), CollabError>>,
@@ -370,6 +377,15 @@ impl CollabService {
             storage_root,
             Arc::clone(&change_sink),
         ));
+        let ticker = sender.clone();
+        crate::runtime::spawn(async move {
+            loop {
+                tokio::time::sleep(CATCH_UP_INTERVAL).await;
+                if ticker.send(Command::CatchUp).await.is_err() {
+                    break;
+                }
+            }
+        });
         let inbound_sender = sender.clone();
         super::net::set_inbound_handler(Arc::new(move |project_id, peer_id, update| {
             let sender = inbound_sender.clone();
@@ -1502,6 +1518,25 @@ async fn run_actor(
     let mut convex: Option<ConvexClient> = None;
     while let Some(command) = receiver.recv().await {
         match command {
+            Command::CatchUp => {
+                let Some(client) = convex.as_ref() else { continue };
+                for (project_id, project) in active.iter_mut() {
+                    let before = doc::projection(project_id.as_str()).map(|p| p.revision).ok();
+                    match recover_from_convex(client, project_id).await {
+                        Ok(state) => {
+                            project.checkpoint_epoch = project.checkpoint_epoch.max(state.checkpoint_epoch);
+                            let after = doc::projection(project_id.as_str()).map(|p| p.revision).ok();
+                            if after.is_some() && after != before {
+                                if let Some(sink) = change_sink.get() {
+                                    sink(project_id.as_str(), after.unwrap_or_default());
+                                }
+                            }
+                        }
+                        Err(error) if error.code == CollabErrorCode::Network => {}
+                        Err(error) => eprintln!("[collab] catch-up of {} failed: {error}", project_id.as_str()),
+                    }
+                }
+            }
             Command::ConfigureAuth {
                 configuration,
                 reply,

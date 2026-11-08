@@ -220,6 +220,10 @@ pub async fn collab_media_path(
         .then(|| path.to_string_lossy().into_owned()))
 }
 
+fn short(id: &str) -> &str {
+    id.get(..12).unwrap_or(id)
+}
+
 #[tauri::command]
 pub async fn collab_media_resolve(
     service: State<'_, CollabService>,
@@ -235,7 +239,8 @@ pub async fn collab_media_resolve(
     }
     let sources = service
         .media_sources(request.project_id.clone(), request.asset.hash.clone())
-        .await?;
+        .await
+        .inspect_err(|error| eprintln!("[collab] media {} has no source: {error}", short(&request.asset.hash)))?;
     if netsurush_collab::blobs::has(&request.asset.hash) {
         netsurush_collab::blobs::store_manifest(&request.asset)
             .map_err(|error| CollabError::storage(error.to_string()))?;
@@ -244,6 +249,7 @@ pub async fn collab_media_resolve(
             hash: request.asset.hash,
         });
     }
+    eprintln!("[collab] media {}: {} peer(s) to ask", short(&request.asset.hash), sources.peers.len());
     for peer in sources.peers {
         if netsurush_collab::net::fetch_blob(
             &request.project_id,
@@ -252,6 +258,7 @@ pub async fn collab_media_resolve(
             request.asset.size,
         )
         .await
+        .inspect_err(|error| eprintln!("[collab] media {} from {}: {error}", short(&request.asset.hash), short(&peer)))
         .is_ok()
         {
             netsurush_collab::blobs::store_manifest(&request.asset)
