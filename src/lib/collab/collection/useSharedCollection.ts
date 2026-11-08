@@ -15,6 +15,8 @@ import { forgetRefusedPhoneRushes, isWholeRush, receivePhoneRushes, type PhoneRu
 type Access = { userId: string; role: ProjectRole; canDeleteOthers: boolean;
   entries: Array<{ entryId: string; contributorId: string; removed: boolean }> };
 type Projection = { revision: number; entries: SurfaceEntryProjection[] };
+/** How long to wait before asking peers again for media none of them could deliver. */
+const MEDIA_RETRY_MS = 30_000;
 const hiddenKey = (projectId: string) => `nr.collection.hidden.${projectId}`;
 function hiddenIds(projectId: string): Set<string> {
   try { const value: unknown = JSON.parse(localStorage.getItem(hiddenKey(projectId)) ?? "[]");
@@ -41,6 +43,7 @@ export function useSharedCollection(local: Collection | null) {
     let unsubscribe: (() => void) | undefined;
     let unquery: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let running = false;
     let queued = false;
     let forced = false;
@@ -101,14 +104,19 @@ export function useSharedCollection(local: Collection | null) {
         }
         let cursor = 0;
         let arrived = false;
+        let stillMissing = false;
         await Promise.all(Array.from({ length: Math.min(missing.length, getCollabCadence("collection").mediaConcurrency) }, async () => {
           while (!disposed && cursor < missing.length) {
             const asset = missing[cursor++];
-            const resolution = await resolveMedia(projectId, asset);
-            if (resolution.status === "available") arrived = true;
+            const resolution = await resolveMedia(projectId, asset).catch(() => null);
+            if (resolution?.status === "available") arrived = true;
+            else stillMissing = true;
           }
         }));
         if (arrived) queued = true;
+        // A peer that was unreachable (bad mobile network, phone asleep) may serve a minute later,
+        // and nothing else would ask again: an identical re-send changes nothing in the document.
+        if (stillMissing && !disposed) retryTimer = setTimeout(() => { retryTimer = undefined; schedule(true); }, MEDIA_RETRY_MS);
       } catch (cause) { failed(cause); }
       finally {
         running = false;
@@ -161,7 +169,7 @@ export function useSharedCollection(local: Collection | null) {
     void start().catch(failed);
     return () => {
       disposed = true; refreshRef.current = () => {};
-      clearTimeout(timer); clearInterval(authTimer); unsubscribe?.(); unquery?.(); unprefs();
+      clearTimeout(timer); clearTimeout(retryTimer); clearInterval(authTimer); unsubscribe?.(); unquery?.(); unprefs();
       if (lease) void closeProject(projectId, lease).catch(() => {});
       releaseCollabProject(projectId);
     };
