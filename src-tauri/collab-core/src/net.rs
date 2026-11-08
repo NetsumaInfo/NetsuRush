@@ -235,6 +235,7 @@ async fn serve_sync(
     let Some(writable) = project_role(&project_id, &peer) else {
         return Err("peer is not a member of this project".into());
     };
+    eprintln!("[collab] {} sync from {}", unix_seconds(), &peer.to_string()[..12]);
     let their_vv = read_bounded_frame(&mut recv, MAX_VERSION_VECTOR).await?;
 
     let updates = super::doc::pull(&project_id, &their_vv).map_err(|err| err.to_string())?;
@@ -637,6 +638,34 @@ pub async fn fetch_blob(
         return Err("media is not referenced by this project".into());
     }
     let endpoint = endpoint().await?;
+    let started = std::time::Instant::now();
+    let resumed_at = super::blobs::partial_len(hash);
+    eprintln!("[collab] {} media {} from {}: start at {} of {} bytes", unix_seconds(), &hash[..12], &id[..12], resumed_at, expected_size);
+    let result = fetch_blob_from(&endpoint, peer, project_id, hash, expected_size).await;
+    let seconds = started.elapsed().as_secs_f64().max(0.001);
+    let moved = super::blobs::partial_len(hash).max(if result.is_ok() { expected_size } else { 0 }).saturating_sub(resumed_at);
+    eprintln!(
+        "[collab] {} media {}: {} after {:.1} s, {:.1} MB/s",
+        unix_seconds(),
+        &hash[..12],
+        if result.is_ok() { "done" } else { "failed" },
+        seconds,
+        moved as f64 / seconds / 1_000_000.0,
+    );
+    result
+}
+
+fn unix_seconds() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+async fn fetch_blob_from(
+    endpoint: &iroh::Endpoint,
+    peer: EndpointId,
+    project_id: &str,
+    hash: &str,
+    expected_size: u64,
+) -> Result<u64, String> {
     loop {
         let offset = super::blobs::partial_len(hash);
         if offset >= expected_size {
