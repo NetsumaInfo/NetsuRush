@@ -783,6 +783,14 @@ pub fn run() {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
                         .level(log::LevelFilter::Info)
+                        // iroh logs every UDP datagram at info: thousands of lines per second during
+                        // a transfer, enough to slow it down and drown everything else.
+                        .level_for("iroh", log::LevelFilter::Warn)
+                        .level_for("iroh_relay", log::LevelFilter::Warn)
+                        .level_for("iroh_quinn", log::LevelFilter::Warn)
+                        .level_for("iroh_quinn_proto", log::LevelFilter::Warn)
+                        .level_for("tracing::span", log::LevelFilter::Warn)
+                        .level_for("loro_internal", log::LevelFilter::Warn)
                         .build(),
                 )?;
                 // Ouvre les devtools en dev → console webview visible pour diagnostiquer un écran noir.

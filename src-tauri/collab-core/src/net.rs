@@ -507,16 +507,20 @@ async fn serve_blob_request(
     Ok(())
 }
 
-/// One chunk over an already-established connection: opens one bi-stream, asks for `offset`,
-/// verifies the chunk against its own hash, appends it to the partial file, and returns how many
-/// bytes this machine now holds.
-async fn fetch_blob_chunk(
-    connection: &iroh::endpoint::Connection,
-    project_id: &str,
-    hash: &str,
+/// Chunks requested at once on one connection. One at a time paid a full round trip plus the peer's
+/// disk read for every 4 MiB, which capped a Wi-Fi transfer around 4 MB/s; eight in flight keep the
+/// link busy while holding at most 32 MiB in memory.
+const PIPELINE_DEPTH: usize = 8;
+
+/// One chunk over an already-established connection: opens one bi-stream, asks for `offset` and
+/// returns the chunk once it verifies against its own hash. Writing it is the caller's job, in order.
+async fn request_chunk(
+    connection: iroh::endpoint::Connection,
+    project_id: String,
+    hash: String,
     offset: u64,
     expected_size: u64,
-) -> Result<u64, String> {
+) -> Result<Vec<u8>, String> {
     let (mut send, mut recv) = connection
         .open_bi()
         .await
@@ -544,7 +548,54 @@ async fn fetch_blob_chunk(
     if chunk_hash.as_slice() != blake3::hash(&chunk).as_bytes() {
         return Err("peer media chunk hash does not verify".into());
     }
-    super::blobs::append(hash, &chunk, expected_size).map_err(|err| err.to_string())
+    Ok(chunk)
+}
+
+/// Pulls chunks from `offset` with up to [`PIPELINE_DEPTH`] requests in flight, appending them in
+/// order. Returns how many bytes this machine holds when the media is complete, or the first error
+/// with the bytes already appended kept for a resume.
+async fn pull_chunks(
+    connection: &iroh::endpoint::Connection,
+    project_id: &str,
+    hash: &str,
+    mut offset: u64,
+    expected_size: u64,
+) -> Result<u64, String> {
+    let chunk = super::blobs::TRANSFER_CHUNK as u64;
+    let mut next = offset;
+    let mut in_flight = std::collections::VecDeque::new();
+    loop {
+        while in_flight.len() < PIPELINE_DEPTH && next < expected_size {
+            let request = request_chunk(
+                connection.clone(),
+                project_id.to_owned(),
+                hash.to_owned(),
+                next,
+                expected_size,
+            );
+            in_flight.push_back(crate::runtime::spawn(tokio::time::timeout(EXCHANGE_TIMEOUT, request)));
+            next += chunk;
+        }
+        let Some(task) = in_flight.pop_front() else {
+            return Ok(offset);
+        };
+        let received = task
+            .await
+            .map_err(|err| format!("chunk task: {err}"))
+            .and_then(|timed| timed.unwrap_or_else(|_| Err("media exchange timed out".into())));
+        let data = match received {
+            Ok(data) => data,
+            Err(error) => {
+                in_flight.iter().for_each(|task| task.abort());
+                return Err(error);
+            }
+        };
+        offset = super::blobs::append(hash, &data, expected_size).map_err(|err| err.to_string())?;
+        if offset >= expected_size {
+            in_flight.iter().for_each(|task| task.abort());
+            return Ok(offset);
+        }
+    }
 }
 
 /// Downloads one media from a peer, resuming where an interrupted attempt stopped.
@@ -553,10 +604,9 @@ async fn fetch_blob_chunk(
 /// peer or a damaged disk cannot substitute other bytes. Once received, this machine can serve it
 /// in turn — every receiver becomes a provider.
 ///
-/// One connection carries the whole media: chunks are requested over successive streams on it,
-/// each under its own `EXCHANGE_TIMEOUT`, instead of paying a QUIC connect/handshake/close cycle
-/// per chunk. A peer that still closes after one chunk (the previous protocol) just causes a
-/// reconnect and the transfer continues.
+/// One connection carries the whole media, its chunks pipelined over successive streams (see
+/// [`pull_chunks`]). A connection that fails after making progress is replaced and the transfer
+/// resumes from the partial file; a fresh one that cannot deliver anything is a real failure.
 pub async fn fetch_blob(
     project_id: &str,
     id: &str,
@@ -587,54 +637,31 @@ pub async fn fetch_blob(
         return Err("media is not referenced by this project".into());
     }
     let endpoint = endpoint().await?;
-    let mut offset = super::blobs::partial_len(hash);
-    if offset >= expected_size {
-        match super::blobs::finish(hash, expected_size) {
-            Ok(()) => return Ok(expected_size),
-            Err(_) => offset = 0,
-        }
-    }
-    let mut connection: Option<iroh::endpoint::Connection> = None;
     loop {
-        let (conn, fresh) = match connection.take() {
-            Some(conn) => (conn, false),
-            None => {
-                let conn = tokio::time::timeout(
-                    EXCHANGE_TIMEOUT,
-                    endpoint.connect(EndpointAddr::from(peer), super::blobs::ALPN_BLOB),
-                )
-                .await
-                .map_err(|_| "media exchange timed out".to_string())?
-                .map_err(|err| format!("connect: {err}"))?;
-                (conn, true)
-            }
-        };
-        let attempt = tokio::time::timeout(
+        let offset = super::blobs::partial_len(hash);
+        if offset >= expected_size {
+            return super::blobs::finish(hash, expected_size)
+                .map(|()| expected_size)
+                .map_err(|err| err.to_string());
+        }
+        let conn = tokio::time::timeout(
             EXCHANGE_TIMEOUT,
-            fetch_blob_chunk(&conn, project_id, hash, offset, expected_size),
+            endpoint.connect(EndpointAddr::from(peer), super::blobs::ALPN_BLOB),
         )
         .await
-        .unwrap_or_else(|_| Err("media exchange timed out".into()));
-        match attempt {
-            Ok(have) => {
-                if have >= expected_size {
-                    conn.close(0u32.into(), b"done");
-                    super::blobs::finish(hash, expected_size).map_err(|err| err.to_string())?;
-                    return Ok(expected_size);
-                }
-                offset = have;
-                connection = Some(conn);
+        .map_err(|_| "media exchange timed out".to_string())?
+        .map_err(|err| format!("connect: {err}"))?;
+        let result = pull_chunks(&conn, project_id, hash, offset, expected_size).await;
+        conn.close(0u32.into(), b"done");
+        match result {
+            Ok(have) if have >= expected_size => {
+                super::blobs::finish(hash, expected_size).map_err(|err| err.to_string())?;
+                return Ok(expected_size);
             }
-            Err(error) => {
-                conn.close(0u32.into(), b"done");
-                if fresh {
-                    // A fresh connection that cannot deliver a single chunk is a real failure;
-                    // retrying here would loop forever against a dead or refusing peer.
-                    return Err(error);
-                }
-                // Reused connection refused the next stream — a peer on the one-chunk-per-
-                // connection protocol, or a path change. Reconnect and resume from the partial.
-            }
+            Ok(_) => {}
+            Err(error) if super::blobs::partial_len(hash) <= offset => return Err(error),
+            // Progress was made before the failure (a path change, a peer restart): reconnect.
+            Err(_) => {}
         }
     }
 }
