@@ -30,6 +30,7 @@ import { armAutoInstall } from "@/store/updater";
 import { Spinner } from "@/components/ui/spinner";
 import { Toaster } from "@/components/ui/toast";
 import { ExportStatusToast } from "@/components/export/ExportStatusToast";
+import { PhoneInbox } from "@/components/collections/PhoneInbox";
 import { loadExportCapabilities } from "@/features/export/capabilities";
 import { GateFrame } from "@/components/auth/GateFrame";
 // Enregistre les collections comme surface collaborative. Importé pour son EFFET DE BORD : les
@@ -295,6 +296,8 @@ function Shell() {
             autre fenêtre est déjà en cours quand la vue arrive) — placé avant, sa première pastille
             partait dans le vide. Il ne rend rien, l'ordre visuel est libre. */}
         <ExportStatusToast />
+        {/* Reçoit en fond ce que le téléphone envoie : ses fichiers ne restent servis que quelques minutes. */}
+        <PhoneInbox />
         <ErrorBadge />
       </div>
       {/* Ce qui s'est passé pendant que l'app était fermée : la ligne durable reste dans
