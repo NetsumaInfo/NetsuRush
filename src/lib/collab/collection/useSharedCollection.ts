@@ -10,6 +10,7 @@ import { collectionBackend, rememberCollectionRole } from "./session";
 import { collabErrorText } from "../errors";
 import { collabFailure } from "../failure";
 import { resolvePhoneSource } from "./phoneSource";
+import { markReceived, receiptFor, type Receipt } from "./phoneReceipts";
 import { forgetRefusedPhoneRushes, isWholeRush, receivePhoneRushes, type PhoneRushArrival } from "./phoneRushes";
 
 type Access = { userId: string; role: ProjectRole; canDeleteOthers: boolean;
@@ -60,6 +61,7 @@ export function useSharedCollection(local: Collection | null) {
         const entries = new Map(projection.entries.map((entry) => [entry.entryId, entry]));
         const hidden = hiddenIds(projectId);
         const shots: CollectionShot[] = [];
+        const receipts: Receipt[] = [];
         const missing: Array<{ hash: string; name: string; mime: string; size: number }> = [];
         const rushes: PhoneRushArrival[] = [];
         // Membership records, not opaque CRDT tombstones, determine whether a shared entry exists.
@@ -74,6 +76,10 @@ export function useSharedCollection(local: Collection | null) {
           const asset = entry.media.primary?.primary;
           const hash = asset?.contentHash;
           const path = hash ? await mediaPath(projectId, hash) : null;
+          if (path && hash && localRef.current?.phone) {
+            const receipt = receiptFor(authority.entryId, fields, hash);
+            if (receipt) receipts.push(receipt);
+          }
           // A rush sent whole by the phone is filed in the Library, not drawn as a shot.
           if (isWholeRush(fields)) {
             const name = asset?.displayName ?? (typeof fields.name === "string" ? fields.name : "");
@@ -102,6 +108,9 @@ export function useSharedCollection(local: Collection | null) {
           setHiddenCount(roster.entries.filter((e) => !e.removed && hidden.has(e.entryId)).length);
           setError(null);
         }
+        // Tells the phone it can stop serving these files. A failure only delays that: the phone
+        // keeps serving and the next refresh tries again.
+        if (receipts.length && !disposed) await markReceived(projectId, receipts).catch(failed);
         let cursor = 0;
         let arrived = false;
         let stillMissing = false;
