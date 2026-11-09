@@ -76,8 +76,8 @@ export function useSharedCollection(local: Collection | null) {
           const asset = entry.media.primary?.primary;
           const hash = asset?.contentHash;
           const path = hash ? await mediaPath(projectId, hash) : null;
-          if (path && hash && localRef.current?.phone) {
-            const receipt = receiptFor(authority.entryId, fields, hash);
+          if (hash && localRef.current?.phone) {
+            const receipt = receiptFor(authority.entryId, fields, hash, Boolean(path));
             if (receipt) receipts.push(receipt);
           }
           // A rush sent whole by the phone is filed in the Library, not drawn as a shot.
