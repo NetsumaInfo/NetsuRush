@@ -254,12 +254,12 @@
   },
   "phone": {
     "name": "Téléphone",
-    "action": "Relier un téléphone",
-    "title": "Relier un téléphone",
-    "steps": "Connecte-toi sur le téléphone avec le même compte, puis scanne ce code.",
-    "qrLabel": "Code de liaison du téléphone",
+    "action": "Lier un téléphone",
+    "title": "Lier un téléphone",
+    "steps": "Sur le téléphone : Paramètres, PC, Scanner le code. Puis connecte-toi avec le même compte.",
+    "qrLabel": "Code pour lier le téléphone",
     "waiting": "En attente du téléphone…",
-    "paired": "Téléphone relié",
+    "paired": "Téléphone lié",
     "badge": "Collection du téléphone"
   }
 }
