@@ -16,6 +16,7 @@ const { createExternalAccess } = require('./mcp/external'); // external MCP clie
 const { createAppTools } = require('./tools/app'); // one compound tool per app domain, over rpc channels
 const { createJobs } = require('./jobs'); // long tool calls outliving an MCP request
 const { createResources } = require('./resources'); // MCP resources (read-only data snapshots)
+const { compactTools, help: toolHelp, HELP_TOOL } = require('./tools/compact'); // compact listing + netsu_help
 const { createSubagents, subagentAllows, TOOLS: SUBAGENT_TOOLS, SURFACES: SUBAGENT_SURFACES } = require('./subagents'); // parallel Haiku agents
 const { t } = require('../i18n');
 const fs = require('fs');
@@ -57,6 +58,24 @@ function createAgent(deps) {
     channels: () => (deps.channels ? deps.channels() : []),
     channelSource: (channel) => (deps.channelSource ? deps.channelSource(channel) : ''),
   }));
+  // The way back from the compact listing: an external client reads an action's parameters when
+  // it needs them instead of loading every definition up front.
+  registry.register({
+    name: HELP_TOOL,
+    description: 'Usage lines and parameter schemas of some actions of one NetsuRush tool. Listed descriptions are brief: call this '
+      + 'before using an action for the first time, with every action you expect to need in one call.',
+    risk: 'read',
+    surfaces: ['external'],
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tool: { type: 'string', description: 'Tool name, e.g. netsu_library' },
+        actions: { type: 'array', items: { type: 'string' }, description: 'Actions of that tool, e.g. ["list", "move"]. Omit for the whole tool (long).' },
+      },
+      required: ['tool'],
+    },
+    handler: (/** @type {any} */ a) => toolHelp(registry.list('external'), a),
+  });
   const resources = createResources({ invoke, jobs });
   /// Last external calls, for the settings view: the user sees what a connected agent did.
   /** @type {any[]} */
@@ -166,11 +185,20 @@ function createAgent(deps) {
     // Pont MCP (serveur stdio thin) : liste + exécution sous permission (contexte CLI).
     // Narrowed rather than trusted: the surface arrives from a spawned process's
     // environment, so an unknown value falls back instead of filtering to none.
-    toolList: (/** @type {string|undefined} */ surface) => (
-      SUBAGENT_SURFACES.includes(String(surface))
-        ? registry.toMcpTools('external').filter((/** @type {any} */ tool) => SUBAGENT_TOOLS.includes(tool.name))
-        : registry.toMcpTools(registry.SURFACES.includes(/** @type {any} */ (surface)) ? /** @type {any} */ (surface) : 'pilot')
-    ),
+    /// An external client gets the compact listing unless the user chose the full one (Settings ›
+    /// External agents); sub-agents and the in-app CLI keep full definitions, which they need to act
+    /// without a help round trip.
+    /// `detail` overrides the setting: the code mode server builds its API from full definitions.
+    toolList: (/** @type {string|undefined} */ surface, /** @type {string|undefined} */ detail) => {
+      if (SUBAGENT_SURFACES.includes(String(surface))) {
+        return registry.toMcpTools('external').filter((/** @type {any} */ tool) => SUBAGENT_TOOLS.includes(tool.name));
+      }
+      if (surface === 'external') {
+        const tools = registry.toMcpTools('external');
+        return (detail || external.get().detail) === 'full' ? tools.filter((/** @type {any} */ tool) => tool.name !== HELP_TOOL) : compactTools(tools);
+      }
+      return registry.toMcpTools(registry.SURFACES.includes(/** @type {any} */ (surface)) ? /** @type {any} */ (surface) : 'pilot');
+    },
     ///
     /// Diffuse `tool_use` puis `tool_result`, exactement comme la boucle BYOK.
     /// Il ne diffusait rien : avec un agent CLI, l'interface ne voyait donc ni
@@ -216,7 +244,14 @@ function createAgent(deps) {
     // External MCP clients: settings, client config install, recent activity.
     externalState,
     /// Every change is broadcast: several windows (the app, a browser tab) show the same settings.
-    externalSet: (/** @type {any} */ patch) => { external.set(patch || {}); return announceExternal(); },
+    externalSet: (/** @type {any} */ patch) => {
+      const before = external.get().exposure;
+      const errors = external.set(patch || {}).exposure === before ? [] : external.syncClients();
+      const state = announceExternal();
+      // The setting is saved and shown either way; a client config that could not follow is said.
+      if (errors.length) throw new Error(errors.join('\n'));
+      return state;
+    },
     externalInstall: (/** @type {string} */ id) => { const r = external.install(String(id)); announceExternal(); return r; },
     externalUninstall: (/** @type {string} */ id) => { const r = external.uninstall(String(id)); announceExternal(); return r; },
     externalSnippet: () => external.snippet(),

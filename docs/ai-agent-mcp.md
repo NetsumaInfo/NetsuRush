@@ -229,6 +229,44 @@ Any agent (an external client or the in-app copilot) can fan out small agent pro
 - **Rights ride in the MCP surface** of the spawned server. `subagent` reads; `subagent-write` (`access: "write"`) also writes, e.g. fills collections. Neither reaches a destructive action or anything outside `TOOLS`, whatever the permission mode, and neither can dispatch further agents. They have nobody to ask, so the decision is `subagentAllows`, not the prompting gate; dispatching itself is a `write` action, so read-only mode refuses it.
 - **Native route.** Installing the Claude Code client also writes `~/.claude/agents/netsu-scout.md` (`model: haiku`, footage tools only), so a Claude Code session can fan out with its own Task tool. Those run under the external permission mode. A file of that name without our marker is the user's and is left alone.
 
+### Two servers, one registry
+
+A connected client gets one of two entries, or both (Settings › External agents › Connection mode, `exposure`): `netsurush` lists the tools, `netsurush-code` (`NR_MCP_MODE=code`) runs scripts that call them. Both are `stdio.js`, both read the same registry, and every call of either goes through `agent:toolCall` on the `external` surface: same on/off switch, permission mode, confirmations, activity log and `agent:dataChanged`. Changing the setting rewrites the entries of the clients already connected, and only those. The `netsu-scout` agent is installed only along with the classic entry, whose tools it names. Code mode is refused to every other surface, since those restrict which tools can be reached.
+
+### Compact listing (`core/agent/tools/compact.js`, tool `netsu_help`)
+
+The full listing weighs about 82 000 characters (~23 000 tokens at 3.6 characters each, without the `bmd_*` tools), and clients without on-demand tool loading pay for it in every conversation. By default (`detail: "compact"`) a domain tool keeps its whole summary, its action names and its parameter names and types: ~12 000 tokens in all.
+
+- **`netsu_help {tool, actions}`** returns the usage lines of those actions and the schemas of their parameters, or the whole definition without `actions`. Parameters are read from the usage line (`move(ids[]|id, folder|folderId) — …`), so the table in `domain.js` stays the only source. `test/agent-mcp-compact.test.cjs` looks up every action of every domain tool: a usage line naming an undeclared parameter fails it.
+- **A tool is compacted only if help can give its actions back one by one and it saves at least 30%.** The `resolve_*` tools describe theirs in running text, with rules a model must see before it chooses ("removing the audio IS supported"); the single-purpose ones would barely shrink, and `build_timeline` would lose its frame rules.
+- **Sub-agents and the in-app CLI keep full definitions**: a cheap model acting alone should not need a help round trip.
+
+### Code mode (`core/agent/mcp/code/`)
+
+Copied from the NetsuGate repository by its `sync.js`, with `mcp/format.js` and `tools/compact.js`: change these files there, never here. The whole test suite is there too. `test/agent-mcp-code.test.cjs` holds what is NetsuRush's own: the isolation of its copy, and the way of a call through the external gate.
+
+Two tools, under 1 500 tokens: `netsu_api` (signatures, several at once) and `netsu_code`, which runs the body of an async JavaScript function. `nr.library.move({ids, folder})` is the tool `netsu_library` with action `move`. Only what the script returns reaches the model.
+
+- **The sandbox is QuickJS in WebAssembly** (`interpreter.js`): no file, network, timer, module or Node API. It has to be a real boundary, because `/rpc` accepts any local process that sends no `Origin`: a script able to open a connection would call channels directly and skip the permission gate. Node's `vm` is not a boundary, and Node 22's `--permission` does not restrict the network. Memory is capped, and each run has its own instance.
+- **One worker thread per run, killed when late** (`sandbox.js`). QuickJS's interrupt counts script instructions and misses heavy built-ins: a script filling its memory held the whole server for 32 s. The thread acknowledges each message, and the parent terminates it 1 s after the 3 s allowed between two calls.
+- **Calls are checked before they leave** (`api.js`). An unknown action would be rated destructive and prompt the user; an unknown parameter would be ignored without a word, on every turn of a loop. The error carries the right signature. Nested parameters are spelled out as types, references resolved: shown as `object[]`, a timeline segment left the agent guessing its fields. Signatures are shown with braces (`library.move({…})`), since a positional look makes models pass positional arguments.
+- **The `netsu_code` description stays under 3 800 characters.** Measured with markers, Claude Code cuts a tool description at about 4 000 characters when it loads every tool up front, and server instructions always. When the action names do not fit, only the tool names are listed, and `netsu_api` gives the rest.
+- **Paths never come from the script.** `__images` / `__files` stay in the parent, and the script only holds an id (`_media`), which `nr.show(result)` attaches. If it could return its own, a forged path and MIME type would have any file on the machine read and sent. Nothing is attached unless shown.
+- **Nothing is lost silently.** A failed call throws, keeping the details of a partial failure. A failed script lists the calls that went through (`done`), and those sent but not finished when it was stopped (`unfinished`), so that the agent does not repeat writes. Calls queued but not started are dropped. Calls missing an `await` are waited for; failures the script caught are still reported (`failed`), and so are result notes such as "Showing 200 of 300" (`resultNotes`), which no one else would read.
+- **A result over 40 000 characters is refused, never cut**, and kept in `store.last`; `store` persists between the scripts of a session. The next script filters it without redoing the work.
+- **Long work**: a script running past 40 s answers `{running, runId}` (10 min in all); `nr.job(result)` waits for a background job. A client that cancels its request stops the script.
+
+**Measured** on one bulk task (sort 240 of 320 rushes into per-episode folders, real tools over a simulated library, Claude Code with no other tool, and every tool loaded up front, which is not its default). One run each, so read them as an order of magnitude; all four sorted every rush correctly. Input tokens are cumulative over the turns, cached ones included.
+
+| Server, model | Tool calls | Input tokens | Output tokens | Cost | Time |
+|---|---|---|---|---|---|
+| Full listing, Sonnet 5.5 | 17 | 396 500 | 6 500 | 0.371 $ | 41 s |
+| Compact listing, Sonnet 5.5 | 16 | 270 900 | 7 100 | 0.310 $ | 43 s |
+| Code mode, Sonnet 5.5 | 3 | 44 500 | 660 | 0.083 $ | 8 s |
+| Code mode, Haiku 5.5 | 8 | 50 600 | 2 600 | 0.003 $ | 19 s |
+
+With either listing, the library did not fit in one result, and the agent tried a shell to filter it. This task is the best case for code mode. Visual work gains little from it: the images still have to be seen.
+
 ### Resources (`core/agent/resources.js`)
 
 Read-only JSON snapshots a client can attach without a tool call: `netsurush://status`, `library`, `library/folders`, `collections`, `collections/{id}`, `notebooks`, `notebooks/{id}`, `pages/{id}`, `timelines`, `search/index`, `models`, `jobs`, `jobs/{id}`. Lists over 500 items are truncated and say so.

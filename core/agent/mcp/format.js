@@ -59,6 +59,11 @@ function toCallResult(result, io = {}) {
 
   let skipped = 0;
   for (const entry of images.slice(0, MAX_IMAGES)) {
+    // Already in memory: a picture made by the app, not a file of the machine.
+    if (entry && typeof entry === 'object' && entry.data && entry.mimeType) {
+      content.push({ type: 'image', data: String(entry.data), mimeType: String(entry.mimeType) });
+      continue;
+    }
     const p = typeof entry === 'string' ? entry : entry && entry.path;
     const mimeType = (entry && entry.mimeType) || (p && /** @type {Record<string,string>} */ (IMAGE_TYPES)[path.extname(p).toLowerCase()]);
     if (!p || !mimeType) { skipped += 1; continue; }
@@ -86,4 +91,23 @@ function toCallResult(result, io = {}) {
   return out;
 }
 
-module.exports = { PROTOCOL_VERSIONS, negotiateVersion, toCallResult, MAX_IMAGES };
+/// The way back, for an app whose tools are only reached over MCP: a tool's answer as the object a
+/// script reads, its JSON or {text} when it answers in words. Only the pictures of the answer may
+/// be shown: a path found in the app's own data must never be read.
+/** @param {any} result */
+function fromCallResult(result) {
+  const parts = result.content || [];
+  const text = parts.filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
+  if (result.isError) return { ok: false, error: text || 'failed' };
+  let value;
+  try { value = JSON.parse(text); } catch { value = result.structuredContent || { text }; }
+  const out = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : { value };
+  delete out.__images;
+  delete out.__files;
+  const pictures = parts
+    .filter((/** @type {any} */ p) => p.type === 'image')
+    .map((/** @type {any} */ { data, mimeType }) => ({ data, mimeType }));
+  return pictures.length ? { ...out, __images: pictures } : out;
+}
+
+module.exports = { fromCallResult, PROTOCOL_VERSIONS, negotiateVersion, toCallResult, MAX_IMAGES };

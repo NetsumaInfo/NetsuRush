@@ -21,7 +21,7 @@ export function useExternalAgents() {
     return () => { cancelled = true; off?.(); offChanged?.(); };
   }, []);
 
-  const patch = useCallback(async (change: { enabled?: boolean; mode?: McpExternalState["mode"]; maxSubagents?: number }) => {
+  const patch = useCallback(async (change: { enabled?: boolean; mode?: McpExternalState["mode"]; maxSubagents?: number; detail?: McpExternalState["detail"]; exposure?: McpExternalState["exposure"] }) => {
     setError(null);
     try {
       const next = await nr.mcp?.set(change);

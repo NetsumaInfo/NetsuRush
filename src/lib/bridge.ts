@@ -3052,6 +3052,10 @@ export interface PowerApi {
 export type McpClientId = "claude-desktop" | "claude-code" | "codex" | "cursor";
 export type McpPermissionMode = "read-only" | "ask" | "auto";
 export type McpRisk = "read" | "write" | "destructive";
+/** How much of each tool definition the classic MCP server lists; `netsu_help` gives the rest. */
+export type McpToolDetail = "compact" | "full";
+/** Which server entries a connected client gets: one tool per domain, scripts (code mode), or both. */
+export type McpExposure = "classic" | "code" | "both";
 export interface McpClientInfo { id: McpClientId; label: string; configPath: string; installed: boolean; detected: boolean }
 export interface McpActivity { at: number; name: string; action?: string; risk: McpRisk; ok: boolean; error?: string }
 export interface McpExternalState {
@@ -3059,6 +3063,8 @@ export interface McpExternalState {
   mode: McpPermissionMode;
   /** Sub-agents running at once (netsu_agents); the rest queue. */
   maxSubagents: number;
+  detail: McpToolDetail;
+  exposure: McpExposure;
   clients: McpClientInfo[];
   recent: McpActivity[];
   serverCommand: { command: string; args: string[] };
@@ -3067,7 +3073,7 @@ export interface McpExternalState {
 export interface AgentDataChange { tool: string; action?: string }
 export interface McpApi {
   get(): Promise<McpExternalState>;
-  set(patch: { enabled?: boolean; mode?: McpPermissionMode; maxSubagents?: number }): Promise<McpExternalState>;
+  set(patch: { enabled?: boolean; mode?: McpPermissionMode; maxSubagents?: number; detail?: McpToolDetail; exposure?: McpExposure }): Promise<McpExternalState>;
   install(clientId: McpClientId): Promise<{ ok: boolean; configPath?: string; error?: string }>;
   uninstall(clientId: McpClientId): Promise<{ ok: boolean; error?: string }>;
   snippet(): Promise<{ json: string }>;
@@ -3918,8 +3924,8 @@ const mock: NrApi = {
   } satisfies PowerApi,
   // Mock navigateur : aucun serveur MCP hors app.
   mcp: {
-    get: async () => ({ enabled: false, mode: "ask", maxSubagents: 8, clients: [], recent: [], serverCommand: { command: "", args: [] } }),
-    set: async () => ({ enabled: false, mode: "ask", maxSubagents: 8, clients: [], recent: [], serverCommand: { command: "", args: [] } }),
+    get: async () => ({ enabled: false, mode: "ask", maxSubagents: 8, detail: "compact", exposure: "classic", clients: [], recent: [], serverCommand: { command: "", args: [] } }),
+    set: async () => ({ enabled: false, mode: "ask", maxSubagents: 8, detail: "compact", exposure: "classic", clients: [], recent: [], serverCommand: { command: "", args: [] } }),
     install: async () => ({ ok: false, error: i18n.t("common:mock.appUnavailable") }),
     uninstall: async () => ({ ok: false, error: i18n.t("common:mock.appUnavailable") }),
     snippet: async () => ({ json: "" }),

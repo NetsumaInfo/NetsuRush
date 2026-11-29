@@ -51,6 +51,34 @@ test('the package script stages all core and Python files plus first-run setup',
   assert.match(script, /Join-Path \$PSScriptRoot 'uninstall-cleanup\.ps1'/);
 });
 
+test('the npm packages the core requires are staged, and run from the staged tree alone', () => {
+  const script = fs.readFileSync(path.join(root, 'scripts', 'build.ps1'), 'utf8');
+  const staged = [...(/foreach \(\$package in @\(([^)]*)\)\)/.exec(script) || ['', ''])[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const { dependencies } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  for (const name of ['quickjs-emscripten-core', '@jitl/quickjs-wasmfile-release-sync']) {
+    assert.ok(staged.includes(name), name);
+    // Pinned: both halves of the engine must be the same version.
+    assert.equal(dependencies[name], '0.32.0', name);
+    const own = JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8')).dependencies;
+    for (const dep of Object.keys(own)) assert.ok(staged.includes(dep), `${name} needs ${dep}`);
+  }
+  assert.match(script, /selfcheck\.js/);
+
+  // Out of the repository, so that its own node_modules cannot stand in for a missing package.
+  const tree = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'nr-stage-'));
+  try {
+    fs.cpSync(path.join(root, 'core', 'agent', 'mcp', 'code'), path.join(tree, 'agent', 'mcp', 'code'), { recursive: true });
+    for (const name of staged) {
+      fs.cpSync(path.join(root, 'node_modules', name), path.join(tree, 'node_modules', name), { recursive: true });
+      assert.ok(fs.existsSync(path.join(tree, 'node_modules', name, 'LICENSE')), `${name} ships its licence`);
+    }
+    const run = require('node:child_process').spawnSync(process.execPath, [path.join(tree, 'agent', 'mcp', 'code', 'selfcheck.js')], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+  } finally {
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+});
+
 test('adaptive runtime entrypoints exist in source before staging', () => {
   for (const relative of [
     'core/adaptiveCodec.js', 'core/compatibility.js', 'core/hardware.js',

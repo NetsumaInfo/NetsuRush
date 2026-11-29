@@ -979,7 +979,7 @@ function createRpc() {
     "chat:history:save": ([conv]) => agent.saveConversation(conv),
     "chat:history:delete": ([id, surface]) => agent.deleteConversation(id, surface),
     // Pont MCP (serveur stdio thin lancé par le CLI agent) : liste + exécution d'outils sous permission.
-    "agent:toolList": ([surface]) => agent.toolList(surface ? String(surface) : undefined),
+    "agent:toolList": ([surface, detail]) => agent.toolList(surface ? String(surface) : undefined, detail ? String(detail) : undefined),
     "agent:toolCall": ([name, input, surface]) => agent.toolCall(name, input, surface ? String(surface) : undefined),
     "agent:subagentsCancel": () => agent.subagentsCancel(),
     "agent:resources": () => agent.resourceList(),

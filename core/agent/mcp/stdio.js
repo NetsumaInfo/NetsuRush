@@ -14,9 +14,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { negotiateVersion, toCallResult } = require('./format');
+const { createCodeMode } = require('./code');
 
 const SURFACE = process.env.NR_SURFACE || 'external';
 const SERVER_VERSION = '1.0.0';
+/// 'code' lists netsu_code and netsu_api instead of the tools themselves. Only for external clients:
+/// the other surfaces restrict which tools they list, and a script could call any of them.
+const CODE_MODE = process.env.NR_MCP_MODE === 'code' && SURFACE === 'external';
 
 const INSTRUCTIONS = [
   'NetsuRush is a desktop app for video editors (rush library, shot detection, semantic search, collections of shots,',
@@ -29,6 +33,8 @@ const INSTRUCTIONS = [
   'To cover many rushes fast, fan out with netsu_agents and keep its default tier, eco: cheap sub-agents are the norm here.',
   'Writes the user has not allowed are refused with a reason; do not retry them in a loop.',
 ].join(' ');
+
+const CLASSIC_INSTRUCTIONS = 'Tool descriptions may be brief: netsu_help {tool, actions} gives their parameters; read it before using an action for the first time.';
 
 function nrHome() {
   if (process.env.NR_HOME) return process.env.NR_HOME;
@@ -94,6 +100,14 @@ async function rpc(channel, args) {
   throw last || new Error(NOT_RUNNING);
 }
 
+// Every call of a script takes the same way as a classic one: same switch, permissions and log.
+const codeMode = CODE_MODE ? createCodeMode({
+  app: 'NetsuRush',
+  jobs: true,
+  listTools: () => rpc('agent:toolList', [SURFACE, 'full']),
+  callTool: (name, args) => rpc('agent:toolCall', [name, args, SURFACE]),
+}) : null;
+
 /** @param {any} msg */
 function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }
 /** @param {any} id @param {any} result */
@@ -109,21 +123,21 @@ async function handle(req) {
       reply(id, {
         protocolVersion: negotiateVersion(params && params.protocolVersion),
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
-        serverInfo: { name: 'netsurush', title: 'NetsuRush', version: SERVER_VERSION },
-        instructions: INSTRUCTIONS,
+        serverInfo: { name: codeMode ? 'netsurush-code' : 'netsurush', title: codeMode ? 'NetsuRush (code)' : 'NetsuRush', version: SERVER_VERSION },
+        instructions: `${codeMode ? codeMode.instructions : CLASSIC_INSTRUCTIONS} ${INSTRUCTIONS}`,
       });
       return;
     case 'ping':
       reply(id, {});
       return;
     case 'tools/list':
-      try { reply(id, { tools: await rpc('agent:toolList', [SURFACE]) }); } catch (e) { fail(id, String((e && /** @type {any} */ (e).message) || e)); }
+      try { reply(id, { tools: codeMode ? await codeMode.listTools() : await rpc('agent:toolList', [SURFACE]) }); } catch (e) { fail(id, String((e && /** @type {any} */ (e).message) || e)); }
       return;
     case 'tools/call': {
       const name = params && params.name;
       const args = (params && params.arguments) || {};
       try {
-        reply(id, toCallResult(await rpc('agent:toolCall', [name, args, SURFACE])));
+        reply(id, codeMode ? await codeMode.callTool(name, args, id) : toCallResult(await rpc('agent:toolCall', [name, args, SURFACE])));
       } catch (e) {
         // A tool that cannot run is a tool error the model can read, not a protocol failure: the
         // client would otherwise report a dead server.
@@ -140,8 +154,11 @@ async function handle(req) {
     case 'resources/read':
       try { reply(id, await rpc('agent:resourceRead', [params && params.uri, SURFACE])); } catch (e) { fail(id, String((e && /** @type {any} */ (e).message) || e), -32002); }
       return;
+    case 'notifications/cancelled':
+      if (codeMode) codeMode.cancelRequest(params && params.requestId);
+      return;
     default:
-      // Notifications (initialized, cancelled…) carry no id and get no answer.
+      // Other notifications (initialized…) carry no id and get no answer.
       if (id != null) fail(id, `unknown method: ${method}`, -32601);
   }
 }

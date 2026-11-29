@@ -25,7 +25,7 @@ module.exports = {
   actions: {
     list: {
       risk: 'read',
-      usage: 'list(query?, folder|folderId?, limit?) — items {id, name, path, folderId, duration, fps, resolution, format}; a folder filter lists that folder only',
+      usage: 'list(query?, folder|folderId?, limit?) — {total, items}, 200 items unless limit says otherwise; item = {id, name, path, folderId, duration, fps, resolution, format}; a folder filter lists that folder only',
       run: async (a, ctx) => {
         const folders = folderAddressing(ctx, CHANNELS);
         const inFolder = await folders.target(a);
