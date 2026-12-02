@@ -258,28 +258,47 @@ def _probe_fps_frames(path):
         return 0.0, 0
 
 
-def _iter_frame_chunks(path, on_frames=None):
+def _iter_frame_chunks(path, on_frames=None, status=None, hardware=True):
     """Décode la vidéo en 48×27 via un pipe ffmpeg STREAMÉ et rend des LOTS de frames.
 
-    Décodage logiciel volontaire : `-hwaccel cuda` décode plus vite mais doit redescendre chaque
-    frame en pleine résolution sur le PCIe avant le downscale (mesuré 2,3× PLUS LENT ici), et le
-    chemin tout-GPU `scale_cuda` change les pixels donc les détections.
+    NVIDIA : décodeur matériel qui redimensionne lui-même (cf. `nrhwdec`), sinon décodage
+    logiciel. Un décodeur matériel qui ne rend rien est remplacé par le CPU avant toute frame ;
+    `status["hardware"]` dit lequel a servi et `status["returncode"]` comment il a fini, pour que
+    l'appelant refasse le passage au CPU si le matériel a lâché en cours de route.
 
     `on_frames(count)` est appelé après chaque lot (progression)."""
     import subprocess
 
     import numpy as np
     FRAME = 48 * 27 * 3
-    p = subprocess.Popen(
-        [ffmpeg_bin(), "-nostdin", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "48x27", "pipe:"],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    cpu = [ffmpeg_bin(), "-nostdin", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "48x27", "pipe:"]
+    import nrhwdec
+    # The decoder resizes to 96x54 on the chip, then the CPU takes it to 48x27 (see nrhwdec).
+    hw_in = nrhwdec.input_args(path, 96, 54) if hardware else []
+    hw = ([ffmpeg_bin(), "-nostdin", *hw_in, "-i", path, "-vf", "scale=48:27:flags=fast_bilinear",
+           "-an", "-sn", "-dn", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:"] if hw_in else None)
+    p, first, used_hw = None, b"", False
+    for cmd in ([hw] if hw else []) + [cpu]:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        first = p.stdout.read(FRAME * 256)
+        if len(first) >= FRAME or cmd is cpu:
+            used_hw = cmd is hw
+            break
+        try: p.stdout.close()
+        except Exception: pass
+        p.kill(); p.wait()
+    if status is not None:
+        status["hardware"] = used_hw
     got = 0
     try:
+        buf = first
         while True:
-            buf = p.stdout.read(FRAME * 256)  # ~256 frames par lecture
             if not buf:
-                break
+                buf = p.stdout.read(FRAME * 256)  # ~256 frames par lecture
+                if not buf:
+                    break
             chunk = np.frombuffer(buf, np.uint8).reshape([-1, 27, 48, 3])
+            buf = b""
             got += len(chunk)
             if on_frames:
                 on_frames(got)
@@ -288,6 +307,8 @@ def _iter_frame_chunks(path, on_frames=None):
         try: p.stdout.close()
         except Exception: pass
         p.wait()
+        if status is not None:
+            status["returncode"] = p.returncode
 
 
 def _prefetch(chunks, depth=8):
@@ -468,9 +489,18 @@ def _detect_transnet(path, threshold):
         counted[0] = got
 
     # Décodage et inférence dans le MÊME passage : on paie max(décodage, inférence), pas la somme.
-    chunks = _prefetch(_iter_frame_chunks(path, on_frames=seen))
+    status = {}
+    chunks = _prefetch(_iter_frame_chunks(path, on_frames=seen, status=status))
     arr = _transnet_predict(model, _transnet_windows(chunks), dev, nb)
     nframes = counted[0]
+    if status.get("hardware") and status.get("returncode") not in (0, None):
+        # the hardware decoder stopped mid-file: frames are missing somewhere, redo it on the CPU
+        sys.stderr.write("[detect] hardware decode failed (%s), retrying on the CPU\n" % status.get("returncode"))
+        sys.stderr.flush()
+        counted[0] = 0
+        chunks = _prefetch(_iter_frame_chunks(path, on_frames=seen, hardware=False))
+        arr = _transnet_predict(model, _transnet_windows(chunks), dev, nb)
+        nframes = counted[0]
     if not nframes:  # unreadable file: without this the output holds a ghost shot [0, -1]
         raise ValueError(t("no_decoded_frame"))
     arr = arr[:nframes]
