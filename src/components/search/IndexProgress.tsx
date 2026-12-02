@@ -6,14 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { cn, uiLocale } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-type Busy = { file: string; pct: number; done: number; total: number; phase: string; ts: number };
+type Busy = { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null; filePct?: number };
 
-// Délai de silence au-delà duquel une phase est déclarée bloquée. Seule l'indexation rend compte
-// plan par plan : la découpe (OmniShotCut ne dit rien pendant l'extraction), le chargement des poids
-// et la préparation de l'index restent muets des dizaines de secondes. Les juger sur le même délai
-// affichait « Bloqué » EN ROUGE au milieu d'un travail parfaitement normal.
-const STALL_MS: Record<string, number> = { embed: 12_000 };
+// Silence after which a phase is declared stuck. The search daemon beats every 4 s while it really
+// works (python/search.py `_start_heartbeat`), however slowly: silence means it stopped spending CPU.
+// Detection, model loading and index preparation say nothing for tens of seconds on their own.
+const STALL_MS: Record<string, number> = { embed: 30_000 };
 const STALL_QUIET_MS = 120_000;
 
 // Progression d'indexation + détection de blocage.
@@ -47,6 +47,15 @@ export function IndexProgress({ busy, onCancel, canceling, kindLabel }: { busy: 
             <span className={cn("size-1.5 rounded-full", ph.dot)} />
             {ph.t}
           </span>
+          {busy.gpuHot != null && !stalled && (
+            <Tooltip>
+              <TooltipTrigger render={<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-warn)]/15 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-warn)]" />}>
+                <NetsuIcon name="zap" className="size-3" />
+                {t("indexProgress.gpuHot", { temp: busy.gpuHot })}
+              </TooltipTrigger>
+              <TooltipContent className="max-w-72">{t("indexProgress.gpuHotTooltip")}</TooltipContent>
+            </Tooltip>
+          )}
           <span className="truncate text-muted-foreground">{busy.file}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -63,7 +72,20 @@ export function IndexProgress({ busy, onCancel, canceling, kindLabel }: { busy: 
           )}
         </div>
       </div>
-      <Progress value={busy.pct} className={cn(stalled && "[&_[data-slot=progress-indicator]]:bg-red-400")} />
+      {/* Main bar = the file being worked on: one file of a long batch is a few percent of the
+          batch, and a bar that barely moves for minutes reads as frozen. The batch follows below. */}
+      <Progress
+        value={busy.filePct ?? busy.pct}
+        aria-label={busy.filePct != null ? t("indexProgress.fileAria", { file: busy.file }) : t("indexProgress.batchAria")}
+        className={cn(stalled && "[&_[data-slot=progress-indicator]]:bg-red-400")}
+      />
+      {busy.filePct != null && busy.total > 1 && (
+        <Progress
+          value={busy.pct}
+          aria-label={t("indexProgress.batchAria")}
+          className="mt-1.5 [&_[data-slot=progress-track]]:h-0.5 [&_[data-slot=progress-indicator]]:bg-muted-foreground/50"
+        />
+      )}
     </Card>
   );
 }

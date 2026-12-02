@@ -99,7 +99,11 @@
     "stopping": "Arrêt…",
     "stop": "Arrêter",
     "passFast": "Découpe rapide",
-    "passRefine": "Affinage"
+    "passRefine": "Affinage",
+    "gpuHot": "GPU en surchauffe · {{temp}} °C",
+    "gpuHotTooltip": "Le pilote NVIDIA bride la carte graphique pour la refroidir : l'indexation continue, mais plus lentement. Une meilleure ventilation (support ventilé, ventilateurs en mode performance) lui rend sa vitesse.",
+    "fileAria": "Progression de {{file}}",
+    "batchAria": "Progression du lot"
   },
   "galleryPanel": {
     "card": {

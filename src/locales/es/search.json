@@ -99,7 +99,11 @@
     "stopping": "Deteniendo…",
     "stop": "Detener",
     "passFast": "Corte rápido",
-    "passRefine": "Afinado"
+    "passRefine": "Afinado",
+    "gpuHot": "GPU sobrecalentada · {{temp}} °C",
+    "gpuHotTooltip": "El controlador de NVIDIA limita la tarjeta gráfica para enfriarla: la indexación continúa, pero más despacio. Una mejor ventilación (base refrigerante, ventiladores en modo rendimiento) le devuelve la velocidad.",
+    "fileAria": "Progreso de {{file}}",
+    "batchAria": "Progreso del lote"
   },
   "galleryPanel": {
     "card": {

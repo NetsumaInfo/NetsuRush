@@ -99,7 +99,11 @@
     "stopping": "停止中…",
     "stop": "停止",
     "passFast": "快速切分",
-    "passRefine": "细化"
+    "passRefine": "细化",
+    "gpuHot": "GPU 过热 · {{temp}} °C",
+    "gpuHotTooltip": "NVIDIA 驱动正在限制显卡以降温：索引仍在继续，只是变慢。改善散热（散热支架、风扇设为性能模式）即可恢复速度。",
+    "fileAria": "{{file}} 的进度",
+    "batchAria": "批次进度"
   },
   "galleryPanel": {
     "card": {
