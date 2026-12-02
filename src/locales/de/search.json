@@ -97,7 +97,9 @@
     "preparing": "Vorbereitung…",
     "readyingSearch": "Erste Suche wird vorbereitet…",
     "stopping": "Wird gestoppt…",
-    "stop": "Stoppen"
+    "stop": "Stoppen",
+    "gpuHot": "GPU überhitzt · {{temp}} °C",
+    "gpuHotTooltip": "Der NVIDIA-Treiber drosselt die Grafikkarte, um sie zu kühlen: Die Indexierung läuft weiter, nur langsamer. Bessere Kühlung (Kühlständer, Lüfter im Leistungsmodus) bringt die Geschwindigkeit zurück."
   },
   "galleryPanel": {
     "card": {

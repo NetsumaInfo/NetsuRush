@@ -488,6 +488,8 @@ const spanPct = (lo, hi, f) => lo + Math.round((hi - lo) * Math.max(0, Math.min(
 function makeIndexRouter(event, kind, file) {
   let phase = '';
   let lastPct = -1;
+  // °C of a GPU the driver throttles for heat (python/search.py heartbeat), null when it is not.
+  let gpuHot = null;
   // Un daemon peut regrouper plusieurs marqueurs stderr dans un même chunk. Clamp par job pour que
   // la barre renderer ne recule jamais.
   const send = (pct) => {
@@ -498,11 +500,16 @@ function makeIndexRouter(event, kind, file) {
       lastPct = n;
     }
     // `file` lets a parallel batch tell its jobs apart (one bar, several clips in flight).
-    event.sender.send('search:progress', { pct, phase, kind, file });
+    event.sender.send('search:progress', { pct, phase, kind, file, gpuHot });
   };
   return (s) => {
     const ph = s.match(/PHASE:(\w+)/);
     if (ph) { phase = ph[1]; send(null); }   // changement de phase (pct inchangé)
+    // Heartbeat: the daemon is working (slowly, maybe), not stuck. Same event, unchanged percentage.
+    const hot = s.match(/STAGE:gpu:hot:(\d+)/);
+    if (hot) gpuHot = parseInt(hot[1], 10);
+    if (s.includes('STAGE:gpu:ok')) gpuHot = null;
+    if (s.includes('STAGE:beat') || hot || s.includes('STAGE:gpu:ok')) send(null);
     // detect.py émet AUSSI ses propres STAGE:load/STAGE:infer : hors phase de découpe seulement,
     // sinon le chargement du modèle de détection sauterait dans la plage d'embedding.
     const detecting = phase === 'detect';

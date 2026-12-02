@@ -97,7 +97,9 @@
     "preparing": "準備中…",
     "readyingSearch": "最初の検索を準備中…",
     "stopping": "停止中…",
-    "stop": "停止"
+    "stop": "停止",
+    "gpuHot": "GPU 過熱 · {{temp}} °C",
+    "gpuHotTooltip": "NVIDIA ドライバーが冷却のためにグラフィックカードを制限しています。インデックスは続行しますが、速度が落ちます。冷却を改善する（冷却台、ファンをパフォーマンスモードに）と速度が戻ります。"
   },
   "galleryPanel": {
     "card": {

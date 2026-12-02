@@ -2800,7 +2800,7 @@ export interface NrApi {
   charLabelIndex(o?: { minScore?: number }): Promise<{ ok: boolean; labeled?: number; faces?: number; error?: string | null }>;
   charMerge(o: { sourceId: number; targetId: number }): Promise<{ ok: boolean; target_id?: number; error?: string | null }>;
   charDuplicates(o?: { minScore?: number }): Promise<{ pairs: DuplicatePair[]; error?: string | null }>;
-  onSearchProgress(cb: (p: { pct: number | null; phase: string; kind?: "clip" | "face" | "label"; file?: string }) => void): () => void;
+  onSearchProgress(cb: (p: { pct: number | null; phase: string; kind?: "clip" | "face" | "label"; file?: string; gpuHot?: number | null }) => void): () => void;
   startDrag(file: string): void;
   // `defaultPath` ouvre le sélecteur SUR un dossier — le dernier utilisé, pour ne pas repartir de la
   // racine à chaque export.

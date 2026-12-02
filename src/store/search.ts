@@ -94,8 +94,9 @@ export interface SearchSlice {
   projectScopeOpen: boolean;                              // panneau latéral de sélection des projets
   selectedProjects: string[];                             // projets inclus dans la portée ([] = projet courant)
   scopePaths: string[];                                   // rushs de la portée, résolus depuis le registre
-  indexBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number } | null;
-  faceBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number } | null;   // indexation VISAGES (indépendante des plans)
+  // gpuHot = °C of a GPU the driver throttles for heat while this job runs (it is slow, not stuck).
+  indexBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null } | null;
+  faceBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null } | null;   // indexation VISAGES (indépendante des plans)
   indexCancel: boolean;           // demande d'arrêt : la boucle d'indexation (plans) s'arrête au clip suivant
   faceCancel: boolean;            // idem pour l'indexation des visages (annulation indépendante)
   indexParallel: boolean;         // mode parallèle (opt-in) : indexe N clips en même temps selon la VRAM libre
@@ -542,6 +543,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
             if (p.kind !== "face") return;
             const b = get().faceBusy;
             if (!b) return;
+            if (p.gpuHot !== undefined && (b.gpuHot ?? null) !== p.gpuHot) set({ faceBusy: { ...b, gpuHot: p.gpuHot } });
             if (p.phase) scheduleFaceProg({ pct: null, phase: p.phase });
             track.to(batchProgress(b.done, b.total, p.pct), batchCeiling(b.done, b.total));
           })
@@ -637,6 +639,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
           if (p.kind === "face" || p.kind === "label") return;
           const b = get().indexBusy;
           if (!b) return;
+          if (p.gpuHot !== undefined && (b.gpuHot ?? null) !== p.gpuHot) set({ indexBusy: { ...b, gpuHot: p.gpuHot } });
           if (p.phase) scheduleProg({ pct: null, phase: p.phase });
           track.to(batchProgress(b.done, b.total, p.pct), batchCeiling(b.done, b.total));
         });
@@ -675,7 +678,10 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
         };
         bump();
         const offLive = nr.onSearchProgress((p) => {
-          if (p.kind === "face" || p.kind === "label" || !p.file || p.pct == null) return;
+          if (p.kind === "face" || p.kind === "label") return;
+          const hb = get().indexBusy;
+          if (hb && p.gpuHot !== undefined && (hb.gpuHot ?? null) !== p.gpuHot) set({ indexBusy: { ...hb, gpuHot: p.gpuHot } });
+          if (!p.file || p.pct == null) return;
           if (!live.has(p.file)) return;
           live.set(p.file, Math.max(live.get(p.file) ?? 0, p.pct));
           track.to(Math.round(((done + liveSum()) / total) * 100), batchCeiling(done, total, running));
