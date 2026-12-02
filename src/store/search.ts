@@ -95,7 +95,9 @@ export interface SearchSlice {
   selectedProjects: string[];                             // projets inclus dans la portée ([] = projet courant)
   scopePaths: string[];                                   // rushs de la portée, résolus depuis le registre
   // gpuHot = °C of a GPU the driver throttles for heat while this job runs (it is slow, not stuck).
-  indexBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null } | null;
+  // filePct = progress of the CURRENT file (sequential runs): a 26-rush batch gives one file under 4 %
+  // of the batch bar, which then looks frozen for minutes while the file is being worked on.
+  indexBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null; filePct?: number } | null;
   faceBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null } | null;   // indexation VISAGES (indépendante des plans)
   indexCancel: boolean;           // demande d'arrêt : la boucle d'indexation (plans) s'arrête au clip suivant
   faceCancel: boolean;            // idem pour l'indexation des visages (annulation indépendante)
@@ -635,6 +637,12 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
         // faisait retomber la barre à 0 à chaque fichier. On le convertit en progression GLOBALE du
         // lot, lissée : le chargement du modèle (~20-30 s au 1er clip) n'émet rien.
         const track = createSmoothProgress((pct) => scheduleProg({ pct }));
+        // Same smoothing for the current file, on its own 0..100 scale, restarted at each file.
+        const fileBar = () => createSmoothProgress((filePct) => {
+          const b = get().indexBusy;
+          if (b && b.filePct !== filePct) set({ indexBusy: { ...b, filePct } });
+        });
+        let fileTrack = fileBar();
         const off = nr.onSearchProgress((p) => {
           if (p.kind === "face" || p.kind === "label") return;
           const b = get().indexBusy;
@@ -642,12 +650,15 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
           if (p.gpuHot !== undefined && (b.gpuHot ?? null) !== p.gpuHot) set({ indexBusy: { ...b, gpuHot: p.gpuHot } });
           if (p.phase) scheduleProg({ pct: null, phase: p.phase });
           track.to(batchProgress(b.done, b.total, p.pct), batchCeiling(b.done, b.total));
+          if (p.pct != null) fileTrack.to(Math.min(99, (p.pct / 95) * 100));
         });
         try {
           for (let i = 0; i < total; i++) {
             if (get().indexCancel) { stopped = true; break; }   // arrêt demandé → on s'arrête au clip suivant
             track.to(batchProgress(i, total, 0), batchCeiling(i, total));
-            set({ indexBusy: { file: basename(paths[i]), pct: track.value(), done: i, total, phase: "", ts: Date.now() } });
+            fileTrack.stop();
+            fileTrack = fileBar();
+            set({ indexBusy: { file: basename(paths[i]), pct: track.value(), done: i, total, phase: "", ts: Date.now(), filePct: 0 } });
             const r = await withDaemonRetry(() => nr.indexClip(paths[i], force, frames, cutModel, detectionOptionsFor(cutModel, get().detectionOptions)), () => get().indexCancel);   // force = seek précis + retraite tout ; frames = images par plan ; cutModel = découpe
             if (isCanceled(r)) { stopped = true; break; }
             if (r.error) { failed++; lastErr = r.error; }   // on saute le clip fautif, on continue le reste
@@ -656,6 +667,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
         } finally {
           off();
           track.stop();
+          fileTrack.stop();
           set({ indexBusy: null, indexCancel: false });
         }
       } else {

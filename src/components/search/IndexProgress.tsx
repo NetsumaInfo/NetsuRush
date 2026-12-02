@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn, uiLocale } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-type Busy = { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null };
+type Busy = { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null; filePct?: number };
 
 // Silence after which a phase is declared stuck. The search daemon beats every 4 s while it really
 // works (python/search.py `_start_heartbeat`), however slowly: silence means it stopped spending CPU.
@@ -72,7 +72,20 @@ export function IndexProgress({ busy, onCancel, canceling, kindLabel }: { busy: 
           )}
         </div>
       </div>
-      <Progress value={busy.pct} className={cn(stalled && "[&_[data-slot=progress-indicator]]:bg-red-400")} />
+      {/* Main bar = the file being worked on: one file of a long batch is a few percent of the
+          batch, and a bar that barely moves for minutes reads as frozen. The batch follows below. */}
+      <Progress
+        value={busy.filePct ?? busy.pct}
+        aria-label={busy.filePct != null ? t("indexProgress.fileAria", { file: busy.file }) : t("indexProgress.batchAria")}
+        className={cn(stalled && "[&_[data-slot=progress-indicator]]:bg-red-400")}
+      />
+      {busy.filePct != null && busy.total > 1 && (
+        <Progress
+          value={busy.pct}
+          aria-label={t("indexProgress.batchAria")}
+          className="mt-1.5 [&_[data-slot=progress-track]]:h-0.5 [&_[data-slot=progress-indicator]]:bg-muted-foreground/50"
+        />
+      )}
     </Card>
   );
 }

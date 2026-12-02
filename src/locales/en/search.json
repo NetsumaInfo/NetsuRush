@@ -99,7 +99,9 @@
     "stopping": "Stopping…",
     "stop": "Stop",
     "gpuHot": "GPU overheating · {{temp}} °C",
-    "gpuHotTooltip": "The NVIDIA driver is throttling the graphics card to cool it down: indexing continues, only slower. Better airflow (a cooling stand, fans in performance mode) brings its speed back."
+    "gpuHotTooltip": "The NVIDIA driver is throttling the graphics card to cool it down: indexing continues, only slower. Better airflow (a cooling stand, fans in performance mode) brings its speed back.",
+    "fileAria": "Progress of {{file}}",
+    "batchAria": "Batch progress"
   },
   "galleryPanel": {
     "card": {
