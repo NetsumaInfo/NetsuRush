@@ -362,35 +362,7 @@
       "static": "Static"
     },
     "skipEdges": "Skip opening and ending (first and last 2:30)",
-    "reset": "Reset filters",
-    "dir": {
-      "right": "right",
-      "down-right": "down-right",
-      "down": "down",
-      "down-left": "down-left",
-      "left": "left",
-      "up-left": "up-left",
-      "up": "up",
-      "up-right": "up-right"
-    },
-    "describe": {
-      "subjectMoving": "subject moving {{dir}}",
-      "subjectStill": "subject still",
-      "subjectUnclear": "subject unclear",
-      "cameraPan": "camera pans {{dir}}",
-      "zoomIn": "zoom in",
-      "zoomOut": "zoom out",
-      "cameraStatic": "static camera",
-      "cameraUnclear": "camera unclear",
-      "speed": {
-        "slow": "slow",
-        "medium": "medium",
-        "fast": "fast"
-      }
-    },
-    "badgeStart": "Start: {{desc}}",
-    "badgeEnd": "End: {{desc}}",
-    "badgeAria": "Shot motion"
+    "reset": "Reset filters"
   },
   "concurrency": {
     "label": "At once",
