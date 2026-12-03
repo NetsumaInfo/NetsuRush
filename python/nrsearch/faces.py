@@ -19,7 +19,7 @@ from detect import file_mtime
 
 from . import media
 from .catalog import path_chunks
-from .config import DECODE_WORKERS
+from .config import DECODE_WORKERS, SEGMENT_GAP_SEC, SEGMENT_SHOTS, SEGMENT_THREADS, SHOT_DECODE
 from .db import db_emb
 from .faceengines import engines
 
@@ -41,30 +41,84 @@ def _detect_size(hi):
     return hi.resize(size, Image.BICUBIC)
 
 
-def _prefetched(path, scenes):
-    """Yield (index, shot, thumbnail frame, detection frame) in order, decoding ahead.
+# Instants tried on a shot, in order: the middle, then 25 % and 75 % when the middle shows no face
+# (back turned, cut-away). Most shots stop at the middle.
+_TRY_FRACS = (0.5, 0.25, 0.75)
 
-    Decoding was half the time of a shot and ran in series with detection; DECODE_WORKERS ffmpeg
-    runs now work ahead while the engines handle the current shot. One decode per shot at the
-    thumbnail size, reduced here for detection, also replaces the two ffmpeg runs per shot."""
+
+def _shot_instants(sc, fps):
+    """[(sec, frame)] of the instants tried on a shot; frame is None without a frame rate."""
+    s0 = float(sc.get("start", 0) or 0); s1 = float(sc.get("end", 0) or 0)
+    out = []
+    for frac in _TRY_FRACS:
+        sec = s0 + (s1 - s0) * frac
+        frame = None
+        if fps:
+            lo = int(round(s0 * fps))
+            hi = max(lo, int(round(s1 * fps)) - 1)
+            frame = max(lo, min(hi, int(round(sec * fps))))
+        out.append((sec, frame))
+    return out
+
+
+def _segments(plans, fps):
+    """Consecutive shots read in one sequential decode, cut where a new seek is cheaper."""
+    segs = []
+    gap = SEGMENT_GAP_SEC * (fps or 0)
+    for plan in plans:
+        frames = [f for _, f in plan[1]]
+        cur = segs[-1] if segs else None
+        if (cur is not None and fps and SHOT_DECODE and None not in frames and len(cur) < SEGMENT_SHOTS
+                and min(frames) - max(f for _, f in cur[-1][1]) <= gap):
+            cur.append(plan)
+        else:
+            segs.append([plan])
+    return segs
+
+
+def _prefetched(path, scenes, fps):
+    """Yield (index, shot, [(sec, thumbnail frame or None)]) in shot order, decoding ahead.
+
+    Decoding was nearly all the time of a shot (one ffmpeg per frame, 0.85 s on a 1080p film,
+    twice more for each shot whose middle had no face), against 0.13 s for detection and
+    embedding. Shots are now read as the shot index reads them: a stretch of consecutive shots in
+    one sequential decode that keeps every instant tried, middle and fallbacks alike, with
+    DECODE_WORKERS stretches decoding ahead of the engines. A frame left None is grabbed on its
+    own when the loop needs it (stretch that could not be read in one pass)."""
     from concurrent.futures import ThreadPoolExecutor
 
-    def fetch(sc):
-        s0 = float(sc.get("start", 0) or 0); s1 = float(sc.get("end", 0) or 0)
-        hi = media.grab_ffmpeg(path, (s0 + s1) / 2.0, max_edge=_THUMB_EDGE)
-        return hi, _detect_size(hi)
+    plans = [(i, _shot_instants(sc, fps)) for i, sc in enumerate(scenes)]
+    segs = _segments(plans, fps)
 
-    ahead = DECODE_WORKERS * 2 + 2
+    def fetch(seg):
+        if fps and SHOT_DECODE:
+            wanted = [f for _, inst in seg for _, f in inst]
+            if None not in wanted:
+                images = media.grab_segment(path, fps, wanted, max_edge=_THUMB_EDGE, threads=SEGMENT_THREADS)
+                if images is not None:
+                    out, k = [], 0
+                    for i, inst in seg:
+                        out.append((i, [(sec, images[k + j]) for j, (sec, _) in enumerate(inst)]))
+                        k += len(inst)
+                    return out
+        # One shot at a time: only the middle is decoded ahead, the fallbacks when needed.
+        out = []
+        for i, inst in seg:
+            mid = media.grab_ffmpeg(path, inst[0][0], max_edge=_THUMB_EDGE)
+            out.append((i, [(inst[0][0], mid)] + [(sec, None) for sec, _ in inst[1:]]))
+        return out
+
+    ahead = DECODE_WORKERS + 1
     pool = ThreadPoolExecutor(max_workers=DECODE_WORKERS)
     futures = {}
     try:
-        for j in range(min(ahead, len(scenes))):
-            futures[j] = pool.submit(fetch, scenes[j])
-        for i, sc in enumerate(scenes):
-            if i + ahead < len(scenes):
-                futures[i + ahead] = pool.submit(fetch, scenes[i + ahead])
-            hi, pil = futures.pop(i).result()
-            yield i, sc, hi, pil
+        for j in range(min(ahead, len(segs))):
+            futures[j] = pool.submit(fetch, segs[j])
+        for s in range(len(segs)):
+            if s + ahead < len(segs):
+                futures[s + ahead] = pool.submit(fetch, segs[s + ahead])
+            for i, tries in futures.pop(s).result():
+                yield i, scenes[i], tries
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
@@ -288,42 +342,27 @@ def cmd_face_index(path, force=False, cut_model=None, detect_options=None):
         con.commit()
         batch.clear()
 
-    for i, sc, hi_mid, pil in _prefetched(path, scenes):
+    for i, sc, tries in _prefetched(path, scenes, fps):
         sys.stderr.write("STAGE:prog:%d/%d\n" % (i + 1, total)); sys.stderr.flush()
-        s0 = float(sc.get("start", 0) or 0); s1 = float(sc.get("end", 0) or 0)
-        mid_sec = (s0 + s1) / 2.0
         f0 = sc.get("startFrame"); f1 = sc.get("endFrame")
         mid_frame = int((int(f0) + int(f1)) // 2) if f0 is not None and f1 is not None else None
-        if pil is None:
-            continue
-        picked_alt = False
-        detected = _detect_all(pil)
-        if not detected:
-            # Escalade : le perso peut être hors champ pile au MILIEU du plan (dos tourné, cut-away)
-            # → on retente à 25 % puis 75 % avant d'abandonner. Coût nul sur les plans où la frame
-            # milieu a déjà un visage (la grande majorité) ; récupère les plans qui manquaient au
-            # pool @perso.
-            for frac in (0.25, 0.75):
-                alt_sec = s0 + (s1 - s0) * frac
-                alt = media.grab_ffmpeg(path, alt_sec, max_edge=720)
-                if alt is None:
-                    continue
-                d2 = _detect_all(alt)
-                if d2:
-                    pil, detected, mid_sec, picked_alt = alt, d2, alt_sec, True
-                    break
+        # The middle first; a character can be out of frame right there (back turned, cut-away),
+        # so 25 % then 75 % before giving up the shot. Faces are detected on a 720 px frame and
+        # their thumbnails cut from the larger one, so they stay sharp once displayed.
+        detected = None; hi = pil = None
+        for sec, frame in tries:
+            if frame is None:
+                frame = media.grab_ffmpeg(path, sec, max_edge=_THUMB_EDGE)
+            if frame is None:
+                continue
+            small = _detect_size(frame)
+            found = _detect_all(small)
+            if found:
+                detected, hi, pil = found, frame, small
+                break
         if not detected:
             continue
-        # Vignette NETTE : la frame 720px suffit pour l'embedding (le modèle redimensionne), mais un
-        # crop de visage dessus fait ~100px → flou une fois affiché. On re-décode la frame en haute
-        # résolution UNE fois par plan avec visage, et on découpe les vignettes dedans (bbox mise à
-        # l'échelle). Sources ≤720p : pas de re-grab (rien à gagner). Échec du grab → repli 720.
-        # The middle frame was already decoded at that size ahead of time; only a fallback frame
-        # (25 % or 75 %) still needs its own high-resolution decode.
-        if picked_alt:
-            hi = media.grab_ffmpeg(path, mid_sec, max_edge=_THUMB_EDGE) if max(pil.size) >= _DETECT_EDGE else None
-        else:
-            hi = hi_mid if hi_mid is not pil else None
+        hi = hi if hi is not pil else None
         hs = (hi.width / float(pil.width)) if hi is not None and pil.width else 0.0
         for domain, found in detected.items():
             eng = engs[domain]
