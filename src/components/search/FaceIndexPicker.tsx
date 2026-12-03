@@ -5,7 +5,7 @@ import { useApp } from "@/store";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { scopedMedia, useScopeKey, PickRow, PickHeader, ConcurrencyControl } from "@/components/search/RushPickList";
+import { scopedMedia, useScopeKey, PickRow, PickHeader, PickLoading, ConcurrencyControl } from "@/components/search/RushPickList";
 
 type FaceInfo = { faces: number; mtime: number };
 type Props = {
@@ -41,7 +41,8 @@ export function FaceIndexPicker({ open, onClose, onIndex }: Props) {
     return () => { cancelled = true; };
   }, [open, loadClips, scopeKey]);
 
-  if (!clips) return null;
+  if (!open) return null;
+  if (!clips) return <PickLoading title={t("faceIndexPicker.title")} />;
 
   const done = (c: Clip) => !!faceMap[c.path];
   const nTodo = clips.filter((c) => !done(c)).length;
