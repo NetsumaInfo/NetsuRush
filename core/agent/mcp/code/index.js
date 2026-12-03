@@ -8,59 +8,40 @@
 
 const { randomUUID } = require('crypto');
 const { runScript } = require('./sandbox');
-const { createApi } = require('./api');
-const { toCallResult, MAX_IMAGES } = require('../format');
-const { INLINE_MS, CODE_SCHEMA, GUIDE_AGAIN, instructions, codeDescription, apiTool } = require('./texts');
+const { createCatalogue, MAX_TRIES, RESTLESS } = require('./catalogue');
+const { createCalls, stopOf } = require('./calls');
+const { createMedia, weigh } = require('./media');
+const { toCallResult } = require('../format');
+const { INLINE_MS, GUIDE_AGAIN, instructions, codeDescription, withApi, codeTool, apiTool, textResult, cut, stopAdvice, unreadable, failureText } = require('./texts');
+const { MAX_RESULT_CHARS, MAX_ERROR_CHARS, OUTLINE_OVER_CHARS, MAX_SCRIPTS, MAX_STORE_CHARS, KEEP_RUNS, MAX_RUNS_CHARS } = require('./limits');
 
 const TOTAL_MS = 10 * 60000;
-const API_TTL_MS = 30000;
-/// Claude Code cuts a description at about 4 000 characters when it loads every tool up front.
-const MAX_DESCRIPTION_CHARS = 3800;
-const MAX_CALLS = 1000;
-const MAX_RESULT_CHARS = 40000;
-const MAX_STORE_CHARS = 5000000;
-const MAX_MEDIA = 2000;
-const KEEP_RUNS = 20;
-const MAX_FAILURES = 5;
-const MAX_NOTES = 5;
-const MAX_FAILURE_CHARS = 800;
-
-/** @param {string} text */
-const textResult = (text, isError = false) => ({ content: [{ type: 'text', text }], isError });
-
-/// What an oversized result looks like, so the next script can pick from it without a blind look.
-/** @param {any} value */
-function shapeOf(value) {
-  if (Array.isArray(value)) return `array of ${value.length}${value[0] && typeof value[0] === 'object' ? `, items {${Object.keys(value[0]).slice(0, 20).join(', ')}}` : ''}`;
-  if (value && typeof value === 'object') {
-    return `{${Object.entries(value).slice(0, 20).map(([k, v]) => (Array.isArray(v) ? `${k}: array of ${v.length}` : k)).join(', ')}}`;
-  }
-  return typeof value;
-}
-
-/// Why a call failed, partial outcome included: a bulk action that half succeeded says which half in
-/// its other fields, and may carry no `error` at all.
-/** @param {any} result */
-function failureText(result) {
-  const { ok: _ok, error, __images: _images, __files: _files, ...rest } = result;
-  const details = Object.keys(rest).length ? JSON.stringify(rest) : '';
-  const cut = details.length > MAX_FAILURE_CHARS ? `${details.slice(0, MAX_FAILURE_CHARS)}… (cut)` : details;
-  return [error || 'failed', cut].filter(Boolean).join(' ');
-}
+const CLOSED = 'this session is closed';
+const BY_CLIENT = 'cancelled by the client';
 
 /**
  * @typedef {Object} CodeModeApp
  * @property {string} app  the app's name, as the model reads it
  * @property {()=>any[]|Promise<any[]>} listTools  its MCP tool definitions, whole
- * @property {(name:string, args:any, context:{ script:string })=>Promise<any>} callTool
- *   Runs a tool and gives its result as an object. `ok: false` with an `error` is a failure,
- *   `__images` and `__files` are media to show (see format.js). `script` is the same for every call
- *   of one script.
+ * @property {(name:string, args:any, context:{ script:string, call:string, signal:AbortSignal })=>Promise<any>} callTool
+ *   Runs a tool and gives its result as an object. `__images` and `__files` are media to show (see
+ *   format.js). `ok: false` with an `error` is a failure, which a script can catch. Adding a `stop`
+ *   ends the script, which cannot catch it: 'denied' when the user said no, 'unknown' when a change may
+ *   or may not have been made. An app can ignore all of the context. `script` is the same for every
+ *   call of one script, `call` is never given twice, and `signal` asks to give up this call
  * @property {()=>string|Promise<string>} [guide]  what an agent must know to use the app; given
  *   whole with its first look at the API, since clients cut long instructions
+ * @property {boolean} [guideGiven]  the app puts its guide in its own instructions: not given again
+ *   unless asked
  * @property {string[]} [rules]  short rules of this app, added to the description of `netsu_code`
+ * @property {boolean} [alwaysLoad]  asks the client to load these tools at the start, which saves the
+ *   search for them. Off unless asked: tools come before the client's own prompt, so a description it
+ *   has not seen lately makes it write all of that prompt to the cache again
+ * @property {string[]} [direct]  tools also listed as they are, for a tool that takes code itself.
+ *   Only with a guide the agent has from the start: nothing makes it look the API up first
  * @property {boolean} [jobs]  a long tool may answer {background, jobId}, followed by the tool
  *   `netsu_jobs` with the action `wait`
+ * @property {boolean} [openWorld]  its tools reach beyond the app, like the web. Only a hint for clients
  * @property {number} [inlineMs]
  * @property {number} [totalMs]
  * @property {number} [sliceMs]
@@ -72,122 +53,63 @@ function createCodeMode(deps) {
   const description = codeDescription(app, !!deps.jobs, deps.rules || []);
   const inlineMs = deps.inlineMs ?? INLINE_MS;
   const totalMs = deps.totalMs ?? TOTAL_MS;
-  let guideGiven = false;
+  let guideGiven = !!deps.guideGiven;
+  const direct = deps.direct || [];
+  let closed = false;
   let storeJson = '{}';
-  /** @type {{ at:number, api:ReturnType<typeof createApi> } | null} */
-  let cached = null;
-  /// Images and files a result points at stay here and the script only holds an id. Were it given
-  /// the paths, or allowed to return its own, it could have any file of the machine read and sent.
-  /** @type {Map<string, { images:any[], files:any[] }>} */
-  const media = new Map();
-  let mediaSeq = 0;
+  /// Given the choice up front, agents ask for everything: they first see an outline, then may.
+  let outlineGiven = false;
+  const catalogue = createCatalogue(deps.listTools);
+  const media = createMedia();
+  /// Requests not answered yet, and what each can stop. Two may have the same id: some clients use an
+  /// id again, and several of their conversations can come to one mode.
+  /** @type {Set<{ id:any, controller:AbortController }>} */
+  const requests = new Set();
+  /// Scripts running, and those whose answer an agent may still ask for.
   /** @type {Map<string, any>} */
   const runs = new Map();
-  let runSeq = 0;
 
   async function loadApi() {
-    if (cached && Date.now() - cached.at < API_TTL_MS) return cached.api;
-    cached = { at: Date.now(), api: createApi(await deps.listTools()) };
-    return cached.api;
+    if (closed) throw new Error(CLOSED);
+    const api = await catalogue.get();
+    if (closed) throw new Error(CLOSED);
+    return api;
   }
 
-  /** @param {any} result */
-  function holdMedia(result) {
-    if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
-    const { __images, __files, ...rest } = result;
-    const images = Array.isArray(__images) ? __images : [];
-    const files = Array.isArray(__files) ? __files : [];
-    if (!images.length && !files.length) return rest;
-    const id = `m${(mediaSeq += 1)}`;
-    media.set(id, { images, files });
-    if (media.size > MAX_MEDIA) media.delete(/** @type {string} */ (media.keys().next().value));
-    return { ...rest, _media: id };
-  }
+  /** @param {string} script @param {string} code @param {boolean} whole @param {AbortSignal} signal */
+  async function execute(script, code, whole, signal) {
+    const calls = createCalls({ script, loadApi, isCurrent: catalogue.isCurrent, callTool: deps.callTool, hold: media.hold });
+    signal.addEventListener('abort', () => calls.abort(signal.reason), { once: true });
+    const outcome = await runScript(code, { store: storeJson, call: calls.call }, { signal, sliceMs: deps.sliceMs, shape: { whole: whole && outlineGiven } });
+    calls.end(outcome);
+    if (closed) return textResult(CLOSED, true);
 
-  /** @param {string} code @param {ReturnType<typeof createApi>} api @param {AbortSignal} signal */
-  async function execute(code, api, signal) {
-    /** @type {Record<string, number>} */
-    const done = {};
-    /** @type {string[]} */
-    const failures = [];
-    /** @type {Set<string>} */
-    const resultNotes = new Set();
-    let failed = 0;
-    let calls = 0;
-    const script = randomUUID();
-    /** @type {Set<string>} */
-    const inFlight = new Set();
-
-    const outcome = await runScript(code, {
-      store: storeJson,
-      call: async (toolName, action, input) => {
-        calls += 1;
-        if (calls > MAX_CALLS) throw new Error(`more than ${MAX_CALLS} calls in one script; use the actions that take lists, or split the work`);
-        const key = `${calls}`;
-        let label = action ? `${toolName}.${action}` : toolName;
-        try {
-          const call = api.resolve(toolName, action, input);
-          label = call.label;
-          inFlight.add(`${key} ${label}`);
-          const result = await deps.callTool(call.name, call.args, { script });
-          if (result && typeof result === 'object' && result.ok === false) throw new Error(`${label}: ${failureText(result)}`);
-          done[label] = (done[label] || 0) + 1;
-          // "Showing 200 of 300": only the script sees this result, and it does not read notes.
-          if (result && typeof result.note === 'string' && !result.background && resultNotes.size < MAX_NOTES) resultNotes.add(`${label}: ${result.note}`);
-          return holdMedia(result);
-        } catch (e) {
-          failed += 1;
-          const message = String((e && /** @type {any} */ (e).message) || e);
-          if (failures.length < MAX_FAILURES && !failures.includes(message)) failures.push(message);
-          throw e;
-        } finally {
-          inFlight.delete(`${key} ${label}`);
-        }
-      },
-    }, { signal, sliceMs: deps.sliceMs });
-
-    /** @type {string[]} */
-    const notes = [];
-    /** @type {any[]} */
-    const images = [];
-    /** @type {any[]} */
-    const files = [];
-    let left = 0;
-    for (const id of outcome.shown) {
-      const held = media.get(id);
-      if (!held) notes.push(`${id} is no longer available: make that call again to show it`);
-      // A result's images go together: cutting a grid's pages apart would pass for all of them.
-      else if (images.length && images.length + held.images.length > MAX_IMAGES) left += 1;
-      else { images.push(...held.images); files.push(...held.files); }
-    }
-    if (left) notes.push(`${left} shown result(s) not attached, over ${MAX_IMAGES} images: show them from the next script (keep results in store)`);
-    if (outcome.store !== undefined) {
-      if (outcome.store.length <= MAX_STORE_CHARS) storeJson = outcome.store;
-      else notes.push('store is too large and was not saved');
-    }
+    const { images, files, notes } = media.take(outcome.shown);
+    if (outcome.store !== undefined && outcome.store.length <= MAX_STORE_CHARS) storeJson = outcome.store;
+    if (outcome.storeTooLarge) notes.push('store is too large and was not saved');
     /** @type {any} */
     const out = { ok: outcome.ok };
-    if (outcome.ok) {
-      const value = outcome.json === undefined ? undefined : JSON.parse(outcome.json);
-      if (value === undefined) {
-        if (!outcome.logs.length && !outcome.shown.length) notes.push('the script returned nothing: use return');
-      } else if (/** @type {string} */ (outcome.json).length > MAX_RESULT_CHARS) {
-        // Refused, never cut: half a list reads like a whole one. The calls are not lost with it.
-        const kept = JSON.stringify({ ...JSON.parse(storeJson), last: value });
-        const saved = kept.length <= MAX_STORE_CHARS;
-        if (saved) storeJson = kept;
-        out.ok = false;
-        out.error = `the script ran to its end, but its result is too large to return (${/** @type {string} */ (outcome.json).length} characters, limit ${MAX_RESULT_CHARS}): ${shapeOf(value)}. `
-          + (saved ? 'It is kept in store.last: filter it in another script, without redoing the work.' : 'Return less.');
-      } else out.result = value;
-    } else out.error = outcome.error;
+    const shaped = outcome.shaped;
+    if (shaped && shaped.store) storeJson = shaped.store;
+    // Already cut in its thread, with the line added: this is for a thread that would not do it.
+    if (!outcome.ok) out.error = cut(String(outcome.error), 2 * MAX_ERROR_CHARS);
+    else if (!shaped) {
+      if (!outcome.logs.length && !outcome.shown.length) notes.push('the script returned nothing: use return');
+    } else if (shaped.refused) {
+      // Refused, never cut: half a list reads like a whole one. The calls are not lost with it.
+      out.ok = false;
+      out.error = `the script ran to its end, but not its result: ${shaped.refused}. ${shaped.store ? 'It is kept in store.last: filter it in another script, without redoing the work.' : 'Return less.'}`;
+    } else {
+      // A script that tampers with promises can give something else than JSON.
+      try { out.result = JSON.parse(shaped.json || 'null'); } catch { [out.ok, out.error] = [false, 'the script ran to its end, but its result is not JSON']; }
+      if (shaped.outlined) notes.push(`this is not the result itself (${shaped.size} characters): its long lists are outlined, with every item counted. The result is in store.last: write the next script from this outline, or look at the items in doubt. Only if you must read every item yourself, return what you need of store.last with whole: true`);
+      if (shaped.outlined) outlineGiven = true;
+      else if (whole && shaped.size > OUTLINE_OVER_CHARS) outlineGiven = false;
+    }
     if (outcome.logs.length) out.logs = outcome.logs;
-    if (!out.ok && Object.keys(done).length) out.done = done;
-    if (inFlight.size) out.unfinished = [...inFlight].map((entry) => entry.slice(entry.indexOf(' ') + 1));
-    // Reported even when the script caught them, or lost them to a missing await. A single failure
-    // that stopped the script is already its error.
-    if (failed && (out.ok || failed > 1)) out.failed = { count: failed, errors: failures };
-    if (resultNotes.size) out.resultNotes = [...resultNotes];
+    calls.report(out);
+    if (calls.anyUnknown()) notes.push('the calls under "unknown" may have gone through, or may still do so: check before you repeat any of them');
+    if (outcome.mayHaveQueued) notes.push('the calls that were waiting for their turn were not sent');
     if (notes.length) out.note = notes.join('; ');
     const reply = toCallResult({ ...out, __images: images, __files: files });
     // The text says it all: a client that forwards both would bill the result twice.
@@ -195,21 +117,46 @@ function createCodeMode(deps) {
     return reply;
   }
 
-  /** @param {string} code @param {any} requestId */
-  async function start(code, requestId) {
-    const api = await loadApi();
-    const controller = new AbortController();
-    const run = { id: `run-${(runSeq += 1)}`, requestId, controller, reply: /** @type {any} */ (null), settled: /** @type {any} */ (null) };
-    const timer = setTimeout(() => controller.abort(new Error(`stopped after ${totalMs / 1000} s`)), totalMs);
-    run.settled = execute(code, api, controller.signal)
-      .catch((e) => textResult(JSON.stringify({ ok: false, error: String((e && e.message) || e) }), true))
-      .then((reply) => { clearTimeout(timer); run.reply = reply; });
-    runs.set(run.id, run);
-    for (const old of runs.values()) {
-      if (runs.size <= KEEP_RUNS) break;
-      if (old.reply) runs.delete(old.id);
+  /// Forgets the oldest answers: never a script that is running, nor the one that has just ended.
+  /** @param {any} latest */
+  function forgetRuns(latest) {
+    const ended = [...runs.values()].filter((run) => run.reply);
+    let weight = ended.reduce((sum, run) => sum + run.weight, 0);
+    let count = runs.size;
+    for (const run of ended) {
+      if (count <= KEEP_RUNS && weight <= MAX_RUNS_CHARS) break;
+      if (run === latest) continue;
+      runs.delete(run.id);
+      count -= 1;
+      weight -= run.weight;
     }
-    return run;
+  }
+
+  /** @param {string} code @param {boolean} whole @param {AbortController} controller */
+  async function start(code, whole, controller) {
+    // So that a closed app is said at once.
+    await loadApi();
+    if (controller.signal.aborted) return textResult(JSON.stringify({ ok: false, error: `${controller.signal.reason.message}. Nothing was done` }), true);
+    const running = [...runs.values()].filter((run) => !run.reply).length;
+    if (running >= MAX_SCRIPTS) return textResult(JSON.stringify({ ok: false, error: `${running} scripts are already running here. Nothing was done: wait for one to end, then run this one again` }), true);
+    /// The app knows the script by this id, and the agent follows or cancels it with the same one. It
+    /// is not a permission: only the mode that ran the script finds it again.
+    const id = randomUUID();
+    /** @type {any} */
+    const run = { id, controller, given: false, reply: null, weight: 0, settled: null };
+    const timer = setTimeout(() => controller.abort(new Error(`stopped after ${totalMs / 1000} s`)), totalMs);
+    runs.set(id, run);
+    run.settled = execute(id, code, whole, controller.signal)
+      .catch((e) => textResult(JSON.stringify({ ok: false, error: cut(String((e && e.message) || e)) }), true))
+      .then((reply) => {
+        clearTimeout(timer);
+        run.reply = reply;
+        run.weight = weigh(reply.content) + reply.content.reduce((/** @type {number} */ sum, /** @type {any} */ part) => sum + (part.text || '').length, 0);
+        // Answered at once: nobody was given its id.
+        if (!run.given) runs.delete(id);
+        forgetRuns(run);
+      });
+    return follow(run);
   }
 
   /** @param {any} run */
@@ -217,8 +164,36 @@ function createCodeMode(deps) {
     let timer;
     await Promise.race([run.settled, new Promise((r) => { timer = setTimeout(r, inlineMs); })]);
     clearTimeout(timer);
-    run.requestId = undefined;
-    return run.reply || textResult(JSON.stringify({ ok: true, running: true, runId: run.id }));
+    if (run.reply) return run.reply;
+    run.given = true;
+    return textResult(JSON.stringify({ ok: true, running: true, runId: run.id }));
+  }
+
+  /** A tool listed as it is. @param {string} name @param {any} args @param {AbortSignal} signal */
+  async function callDirect(name, args, signal) {
+    const script = randomUUID();
+    const call = `${script}:1`;
+    let result;
+    try {
+      let api;
+      for (let tries = 0; !api || !(catalogue.isCurrent(api) || signal.aborted); tries += 1) {
+        if (tries === MAX_TRIES) throw new Error(RESTLESS);
+        api = await loadApi();
+      }
+      // From here to `callTool`, nothing may wait (see calls.js).
+      if (!api.pick([name]).length) return textResult(`${name} is not available any more. It was not called`, true);
+    } catch (e) {
+      return textResult(cut(`${/** @type {any} */ (e).message}. ${name} was not called`), true);
+    }
+    if (signal.aborted) return textResult(`${signal.reason.message}. Nothing was done`, true);
+    try { result = await deps.callTool(name, args, { script, call, signal }); } catch (e) {
+      return textResult(cut(String((e && /** @type {any} */ (e).message) || e)), true);
+    }
+    const stop = stopOf(result);
+    if (stop) return textResult(`${cut(failureText(result))}. ${stopAdvice(stop, call)}`, true);
+    try { return toCallResult(result); } catch (e) {
+      return textResult(cut(result && result.ok === false ? failureText(result) : unreadable(e)), true);
+    }
   }
 
   /// Signatures, with the app's guide before them the first time.
@@ -235,12 +210,9 @@ function createCodeMode(deps) {
     }
     const api = await loadApi();
     guideGiven = true;
-    if (!asked.length) return { content: [...before, ...textResult(api.catalogue()).content], isError: false };
-    let found = 0;
-    const parts = asked.map((n) => {
-      try { const text = api.describe(n); found += 1; return text; } catch (e) { return `${n}: ${/** @type {any} */ (e).message}`; }
-    });
-    return { content: [...before, ...textResult(parts.join('\n\n')).content], isError: !found };
+    if (!asked.length) return { content: [...before, ...textResult(api.listing()).content], isError: false };
+    const { text, found } = api.describeAll(asked);
+    return { content: [...before, ...textResult(text).content], isError: !found };
   }
 
   return {
@@ -250,46 +222,75 @@ function createCodeMode(deps) {
     /// Never fails: with the app closed the two tools are still listed, so a client started before
     /// the app does not lose the server for the whole session.
     async listTools() {
-      let names = 'Tools and actions: call netsu_api without names.';
+      let api = null;
+      /** @type {any[]} */
+      let listed = [];
+      // Not known while the app is closed, or when its guide cannot be had: netsu_api then comes first.
+      let guide = /** @type {string | null} */ (null);
       try {
-        const api = await loadApi();
-        const full = `Tools and actions:\n${api.catalogue()}`;
-        // Past the cut, the last tools would vanish without a word: name them all, without actions.
-        names = description.length + 1 + full.length <= MAX_DESCRIPTION_CHARS
-          ? full
-          : `Tools (their actions: netsu_api): ${api.toolNames().join(' ')}`;
+        api = await loadApi();
+        listed = api.pick(direct);
+        guide = deps.guide && !deps.guideGiven ? await deps.guide() : '';
       } catch { /* app closed */ }
-      return [
-        {
-          name: 'netsu_code',
-          description: `${description}\n${names}`,
-          inputSchema: CODE_SCHEMA,
-          annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-        },
-        apiTool(app),
-      ];
+      const { text, guideIncluded } = withApi(description, app, api, guide, listed.map((t) => t.name));
+      if (guideIncluded) guideGiven = true;
+      const tools = [codeTool(text, deps.openWorld === true), apiTool(app), ...listed];
+      return deps.alwaysLoad ? tools.map((t) => ({ ...t, _meta: { ...t._meta, 'anthropic/alwaysLoad': true } })) : tools;
     },
 
-    /** @param {string} name @param {any} args @param {any} [requestId] */
-    async callTool(name, args, requestId) {
+    /// Either way of cancelling stops the script: `cancelRequest` with the id of the request, or
+    /// `signal`, which can only be this one.
+    /** @param {string} name @param {any} args @param {any} [requestId] @param {AbortSignal} [signal] */
+    async callTool(name, args, requestId, signal) {
+      if (closed) return textResult(CLOSED, true);
       if (name === 'netsu_api') return lookUp(args);
-      if (name !== 'netsu_code') return textResult(`unknown tool "${name}"; this server has netsu_code and netsu_api`, true);
-      if (args.runId) {
-        const run = runs.get(String(args.runId));
-        if (!run) return textResult(`unknown run: ${args.runId}`, true);
-        if (args.cancel) run.controller.abort(new Error('cancelled'));
-        return follow(run);
+      const isDirect = direct.includes(name);
+      if (!isDirect && name !== 'netsu_code') return textResult(`unknown tool "${cut(String(name), 100)}"; this server has netsu_code and netsu_api`, true);
+      const run = !isDirect && args.runId ? runs.get(String(args.runId)) : null;
+      if (!isDirect && args.runId && !run) return textResult(`unknown run: ${cut(String(args.runId), 100)}`, true);
+      if (!isDirect && !run && (typeof args.code !== 'string' || !args.code.trim())) return textResult('code is required', true);
+
+      const request = { id: requestId, controller: run ? run.controller : new AbortController() };
+      const onAbort = () => request.controller.abort(new Error(BY_CLIENT));
+      requests.add(request);
+      if (signal && signal.aborted) onAbort();
+      else if (signal) signal.addEventListener('abort', onAbort);
+      try {
+        if (run && args.cancel) run.controller.abort(new Error('cancelled'));
+        if (run) return await follow(run);
+        if (isDirect) return await callDirect(name, args || {}, request.controller.signal);
+        return await start(args.code, args.whole === true, request.controller);
+      } finally {
+        requests.delete(request);
+        if (signal) signal.removeEventListener('abort', onAbort);
       }
-      if (typeof args.code !== 'string' || !args.code.trim()) return textResult('code is required', true);
-      return follow(await start(args.code, requestId));
     },
 
-    /// The client gave up on a request: its script must not go on changing things unseen.
+    /// The tools changed, or what this agent may use: the next call goes by a new list, in a script
+    /// that is running too. Without this, a list is used for up to 30 s. This is not what protects the
+    /// app: `callTool` must check each call.
+    toolsChanged() { catalogue.changed(); },
+
+    /// The client gave up on a request: its script must not go on changing things unseen. When several
+    /// have that id, nothing says which one it is, and none is stopped.
     /** @param {any} requestId */
     cancelRequest(requestId) {
-      for (const run of runs.values()) {
-        if (requestId !== undefined && run.requestId === requestId && !run.reply) run.controller.abort(new Error('cancelled by the client'));
-      }
+      if (requestId === undefined) return;
+      const found = [...requests].filter((request) => request.id === requestId);
+      if (found.length === 1) found[0].controller.abort(new Error(BY_CLIENT));
+    },
+
+    /// The agent is gone for good: stops its scripts and forgets all it kept. Resolves once they have
+    /// stopped. The app is asked to give up the calls on their way, and may still carry them out.
+    async close() {
+      closed = true;
+      const stopping = [...runs.values()].map((run) => run.settled);
+      for (const { controller } of [...requests, ...runs.values()]) controller.abort(new Error(CLOSED));
+      await Promise.all(stopping);
+      runs.clear();
+      media.clear();
+      storeJson = '{}';
+      catalogue.changed();
     },
   };
 }

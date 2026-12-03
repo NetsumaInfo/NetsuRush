@@ -143,13 +143,14 @@ function createAgent(deps) {
       broadcast('mcp:activity', entry);
     };
     if (!settings.enabled) {
-      const refused = { ok: false, error: t('agentExternalDisabled') };
+      // `stop: 'denied'` ends a code-mode script: it must not carry on as if the user had agreed.
+      const refused = { ok: false, error: t('agentExternalDisabled'), stop: 'denied' };
       log(false, refused.error);
       return refused;
     }
     const perm = await permissions.check('external', { name, input, risk }, { mode: settings.mode, timeoutMs: EXTERNAL_APPROVAL_MS });
     if (!perm.approved) {
-      const refused = { ok: false, error: perm.reason || t('agentActionRefused') };
+      const refused = { ok: false, error: perm.reason || t('agentActionRefused'), stop: 'denied' };
       log(false, refused.error);
       return refused;
     }
