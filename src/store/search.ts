@@ -566,6 +566,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
             track.to(batchProgress(b.done, b.total, p.pct), batchCeiling(b.done, b.total));
           })
         : () => {};
+      let offLive = () => {};   // per-clip progress of a parallel run, set below
       // Keepalive : le chargement des modèles (1er clip, ~20-30 s) n'émet aucune progression →
       // sans ça l'UI afficherait « Bloqué ». On rafraîchit l'horodatage tant qu'un clip est en cours.
       const keepalive = setInterval(() => { const b = get().faceBusy; if (b) set({ faceBusy: { ...b, ts: Date.now() } }); }, 3000);
@@ -586,25 +587,36 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
           // l'ordonnanceur). Progression AGRÉGÉE (done/total + nb en cours) : le pct par clip n'a
           // pas de sens à N daemons. Chaque worker garde ses moteurs chauds sur ses clips.
           let cursor = 0, done = 0, running = 0;
+          // Progress of each clip in flight, as for shots: without it the bar only moved when a
+          // whole rush finished, and stood still for minutes in Auto mode (several rushes at once).
+          const live = new Map<string, number>();
+          const liveSum = () => { let s = 0; for (const v of live.values()) s += Math.max(0, Math.min(1, v / 95)); return s; };
+          const aim = () => track.to(Math.round(((done + liveSum()) / total) * 100), batchCeiling(done, total, running));
           const bump = () => {
-            track.to(batchProgress(done, total, 0), batchCeiling(done, total, running));
+            aim();
             set({ faceBusy: {
               file: i18n.t("search:store.parallelRunning", { running, conc }),
               pct: track.value(), done, total, phase: "embed", ts: Date.now(),
             } });
           };
           bump();
+          offLive = nr.onSearchProgress((p) => {
+            if (p.kind !== "face" || !p.file || p.pct == null || !live.has(p.file)) return;
+            live.set(p.file, Math.max(live.get(p.file) ?? 0, p.pct));
+            aim();
+          });
           const worker = async () => {
             for (;;) {
               if (get().faceCancel) { stopped = true; return; }
               const i = cursor++;
               if (i >= total) return;
-              running++; bump();
+              running++; live.set(paths[i], 0); bump();
               try {
                 const r = await withDaemonRetry(() => nr.faceIndex(paths[i], force, cutModel, detectionOptionsFor(cutModel, get().detectionOptions)), () => get().faceCancel);
                 if (isCanceled(r)) { stopped = true; running--; return; }
                 if (r.error) { failed++; lastErr = r.error; }
               } catch (e) { failed++; lastErr = errorText(e); }
+              live.delete(paths[i]);
               running--; done++; bump();
             }
           };
@@ -613,6 +625,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       } finally {
         clearInterval(keepalive);
         off();
+        offLive();
         track.stop();
         set({ faceBusy: null, faceCancel: false });
       }
