@@ -1,19 +1,16 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { useShallow } from "zustand/react/shallow";
 import { nr, type Clip, type IndexedInfo } from "@/lib/bridge";
 import { useApp } from "@/store";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DetectionModelSelect } from "@/components/rushes/DetectionControls";
 import { DetectionAdvancedSettings } from "@/components/rushes/DetectionAdvancedSettings";
 import { cn } from "@/lib/utils";
-import { isMedia } from "@/components/search/searchHelpers";
-import { binLabel } from "@/components/rushes/libraryShared";
+import { scopedMedia, useScopeKey, PickRow, PickHeader, ConcurrencyControl } from "@/components/search/RushPickList";
 import { SearchPerfMenu } from "@/components/search/SearchPerfMenu";
 import { FRAME_CHOICES, framesOfMode, framesSatisfied, type SamplingFrames } from "@/lib/sampling";
 
@@ -43,22 +40,20 @@ function clipState(info: IndexedInfo | undefined, frames: SamplingFrames): ClipS
 // un index au détail indéchiffrable est peut-être déjà au niveau demandé.
 const NEEDS_INDEX: ClipState[] = ["new", "partial", "stale", "detail"];
 
-// Sélecteur de rush à indexer : charge le Media Pool, confronte chaque rush au détail demandé et
-// pré-coche ce qui n'y répond pas encore.
+// Sélecteur de rush à indexer : rushs de la portée (projet courant par défaut), confrontés au détail
+// demandé ; ce qui n'y répond pas encore est pré-coché.
 export function IndexPicker({ open, onClose, onIndex }: Props) {
   const { t } = useTranslation(["search", "common", "derush"]);
-  const { loadClips, localClips, indexParallel, setIndexParallel, searchCutModel, setSearchCutModel, frames, setFrames } = useApp(
+  const { loadClips, searchCutModel, setSearchCutModel, frames, setFrames } = useApp(
     useShallow((s) => ({
       loadClips: s.loadClips,
-      localClips: s.localClips,
-      indexParallel: s.indexParallel,
-      setIndexParallel: s.setIndexParallel,
       searchCutModel: s.searchCutModel,
       setSearchCutModel: s.setSearchCutModel,
       frames: s.searchFrames,
       setFrames: s.setSearchFrames,
     })),
   );
+  const scopeKey = useScopeKey();
   const [clips, setClips] = useState<Clip[] | null>(null);       // null = fermé
   const [pick, setPick] = useState<Set<string>>(new Set());      // sélection du picker
   const [idxMap, setIdxMap] = useState<Record<string, IndexedInfo>>({});  // état d'indexation par chemin
@@ -68,7 +63,7 @@ export function IndexPicker({ open, onClose, onIndex }: Props) {
     let cancelled = false;
     (async () => {
       if (useApp.getState().clips.length === 0) await loadClips();
-      const media = [...useApp.getState().clips, ...localClips].filter((c) => isMedia(c.path));
+      const media = scopedMedia();
       const r = await nr.searchIndexed();
       if (cancelled) return;
       setIdxMap(r.indexed || {});
@@ -79,7 +74,7 @@ export function IndexPicker({ open, onClose, onIndex }: Props) {
       setClips(media);
     })();
     return () => { cancelled = true; };
-  }, [open, loadClips, localClips]);
+  }, [open, loadClips, scopeKey]);
 
   if (!clips) return null;
 
@@ -89,103 +84,73 @@ export function IndexPicker({ open, onClose, onIndex }: Props) {
     const paths = [...pick];
     onClose();
     if (paths.length) onIndex(paths, force, frames);
-  };
+  };
   const nTodo = clips.filter(todo).length;
 
   return (
     <Card className="block overflow-hidden p-0">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs">
-        <span className="font-medium">{t("indexPicker.title")}</span>
-        <div className="flex-1" />
-        <div className="flex items-center gap-1">
-          <Button type="button" variant="outline" size="xs" disabled={!nTodo} onClick={() => setPick(new Set(clips.flatMap((c) => todo(c) ? [c.path] : [])))}>{t("indexPicker.todo")}{nTodo ? ` (${nTodo})` : ""}</Button>
-          <Button type="button" variant="outline" size="xs" onClick={() => setPick(new Set(clips.map((c) => c.path)))}>{t("indexPicker.all")}</Button>
-          <Button type="button" variant="outline" size="xs" onClick={() => setPick(new Set())}>{t("indexPicker.deselect")}</Button>
-        </div>
-      </div>
+      <PickHeader
+        title={t("indexPicker.title")} nTodo={nTodo}
+        onTodo={() => setPick(new Set(clips.flatMap((c) => todo(c) ? [c.path] : [])))}
+        onAll={() => setPick(new Set(clips.map((c) => c.path)))}
+        onNone={() => setPick(new Set())}
+      />
       {clips.length === 0 ? (
         <div className="p-6 text-center text-xs text-muted-foreground">{t("indexPicker.empty")}</div>
       ) : (
-        <div className="max-h-72 overflow-auto p-1.5">
+        <div className="max-h-80 overflow-auto p-1.5">
           {clips.map((c) => {
-            const on = pick.has(c.path);
             const info = idxMap[c.path];
             const st = clipState(info, frames);
             const fc = info?.failed ?? 0;
-            const tag = st === "done" ? { t: t("indexPicker.status.done"), cls: "text-[var(--color-ok)]", dot: "bg-[var(--color-ok)]" }
-              : st === "detail" ? { t: t("indexPicker.status.detail", { n: framesOfMode(info?.mode) }), cls: "text-primary", dot: "bg-primary" }
-              : st === "unknown" ? { t: t("indexPicker.status.detailUnknown"), cls: "text-muted-foreground", dot: "bg-muted-foreground/40" }
-              : st === "failed" ? { t: t("indexPicker.status.failed", { count: fc }), cls: "text-[var(--color-warn)]", dot: "bg-[var(--color-warn)]" }
-              : st === "partial" ? { t: t("indexPicker.status.partial"), cls: "text-[var(--color-warn)]", dot: "bg-[var(--color-warn)]" }
-              : st === "stale" ? { t: t("indexPicker.status.stale"), cls: "text-[var(--color-warn)]", dot: "bg-[var(--color-warn)]" }
-              : { t: "", cls: "", dot: "bg-muted-foreground/40" };
+            // One word per state, coloured only when something needs the user.
+            const tag = st === "done" ? { t: t("indexPicker.status.done"), cls: "text-muted-foreground" }
+              : st === "detail" ? { t: t("indexPicker.status.detail", { n: framesOfMode(info?.mode) }), cls: "text-primary" }
+              : st === "unknown" ? { t: t("indexPicker.status.detailUnknown"), cls: "text-muted-foreground" }
+              : st === "failed" ? { t: t("indexPicker.status.failed", { count: fc }), cls: "text-[var(--color-warn)]" }
+              : st === "partial" ? { t: t("indexPicker.status.partial"), cls: "text-[var(--color-warn)]" }
+              : st === "stale" ? { t: t("indexPicker.status.stale"), cls: "text-[var(--color-warn)]" }
+              : { t: t("indexPicker.status.none"), cls: "text-muted-foreground" };
             return (
-              <Button variant="ghost"
-                key={c.path}
-                type="button"
-                onClick={() => setPick((s) => { const n = new Set(s); n.has(c.path) ? n.delete(c.path) : n.add(c.path); return n; })}
-                className={cn("h-auto justify-start whitespace-normal text-left font-normal border-0 p-0 gap-0 rounded-none hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", "flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  on ? "bg-accent" : "hover:bg-accent/50",
-                  st === "done" && !on && "opacity-50")}
-              >
-                <span className={cn("flex size-4 shrink-0 items-center justify-center rounded border",
-                  on ? "border-primary bg-primary text-white" : "border-border")}>
-                  {on && <NetsuIcon name="check" className="size-3" />}
-                </span>
-                {/* Un rush jamais indexé n'a que sa pastille : elle porte alors seule l'état. */}
-                {tag.t ? <span className={cn("size-1.5 shrink-0 rounded-full", tag.dot)} /> : (
-                  <Tooltip>
-                    <TooltipTrigger render={<span className={cn("size-1.5 shrink-0 rounded-full", tag.dot)} />} />
-                    <TooltipContent>{t("indexPicker.status.none")}</TooltipContent>
-                  </Tooltip>
-                )}
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                {c.bin && <span className="shrink-0 text-[11px] text-muted-foreground">{binLabel(c.bin)}</span>}
-                {tag.t && <span className={cn("shrink-0 text-[11px] font-medium", tag.cls)}>{tag.t}</span>}
-              </Button>
+              <PickRow
+                key={c.path} clip={c} checked={pick.has(c.path)} dim={st === "done"}
+                onToggle={() => setPick((s) => { const n = new Set(s); n.has(c.path) ? n.delete(c.path) : n.add(c.path); return n; })}
+                status={<span className={cn("w-28 shrink-0 text-right text-[11px]", tag.cls)}>{tag.t}</span>}
+              />
             );
           })}
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-3 py-2">
+        <div className="flex items-center gap-1.5">
           <span className="text-[11px] text-muted-foreground">{t("derush:shared.cutModel")}</span>
           <DetectionModelSelect model={searchCutModel} onChange={setSearchCutModel} className="w-36" withKeyframes />
           <DetectionAdvancedSettings model={searchCutModel} compact />
-          <span className="mx-0.5 h-5 border-l border-border" />
-          <span className="text-[11px] text-muted-foreground">{t("indexPicker.detail")}</span>
-          <Tooltip>
-            <TooltipTrigger render={<span className="inline-flex" />}>
-              <ToggleGroup value={[String(frames)]} spacing={0} variant="outline" size="sm"
-                onValueChange={(v) => { const picked = Number(v[0]); if (picked) setFrames(picked as SamplingFrames); }}>
-                {FRAME_CHOICES.map((count) => (
-                  <ToggleGroupItem key={count} value={String(count)} className="px-2.5 text-xs text-muted-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground aria-pressed:font-medium aria-pressed:hover:bg-foreground/10">{count}</ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{t("indexPicker.detailHint")}</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger render={
-              <Toggle size="sm" variant="outline" pressed={indexParallel} onPressedChange={setIndexParallel}
-                className="px-2.5 text-xs text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary" />
-            }>
-              <NetsuIcon name="layers" className="size-3.5" /> {t("indexPicker.parallel")}
-            </TooltipTrigger>
-            <TooltipContent>{t("indexPicker.parallelHint")}</TooltipContent>
-          </Tooltip>
-          <SearchPerfMenu />
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}><NetsuIcon name="close" className="size-3.5" /> {t("common:action.cancel")}</Button>
+        <Tooltip>
+          <TooltipTrigger render={<span className="inline-flex items-center gap-1.5" />}>
+            <span className="text-[11px] text-muted-foreground">{t("indexPicker.detail")}</span>
+            <ToggleGroup value={[String(frames)]} spacing={0} variant="outline" size="sm"
+              onValueChange={(v) => { const picked = Number(v[0]); if (picked) setFrames(picked as SamplingFrames); }}>
+              {FRAME_CHOICES.map((count) => (
+                <ToggleGroupItem key={count} value={String(count)} className="px-2.5 text-xs text-muted-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground aria-pressed:font-medium aria-pressed:hover:bg-foreground/10">{count}</ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-64">{t("indexPicker.detailHint")}</TooltipContent>
+        </Tooltip>
+        <ConcurrencyControl />
+        <SearchPerfMenu />
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button variant="ghost" size="sm" onClick={onClose}>{t("common:action.cancel")}</Button>
           <Tooltip>
-            <TooltipTrigger render={<Button variant="outline" size="sm" disabled={pick.size === 0} onClick={() => confirmIndex(true)} />}>
-              <NetsuIcon name="zap" className="size-3.5" /> {t("indexPicker.reindex")} ({pick.size})
+            <TooltipTrigger render={<Button variant="ghost" size="sm" disabled={pick.size === 0} onClick={() => confirmIndex(true)} />}>
+              {t("indexPicker.reindex")}
             </TooltipTrigger>
-            <TooltipContent>{t("indexPicker.reindexHint")}</TooltipContent>
+            <TooltipContent className="max-w-64">{t("indexPicker.reindexHint")}</TooltipContent>
           </Tooltip>
           <Button size="sm" disabled={pick.size === 0} onClick={() => confirmIndex(false)}>
-            <NetsuIcon name="search-index" className="size-3.5" /> {t("indexPicker.index")} ({pick.size})
+            {t("indexPicker.indexCount", { count: pick.size })}
           </Button>
         </div>
       </div>

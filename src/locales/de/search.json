@@ -30,11 +30,10 @@
     "facesShort_one": "{{count}} Gesicht",
     "facesShort_other": "{{count}} Gesichter",
     "notIndexed": "noch nicht indiziert",
-    "parallel": "Parallel",
-    "parallelHint": "Mehrere Clips gleichzeitig verarbeiten, so viele wie der freie VRAM zulässt",
     "reindex": "Neu indizieren",
     "reindexHint": "Sucht die Gesichter erneut, auch bei bereits erledigten Clips",
-    "indexFaces": "Gesichter indizieren"
+    "indexCount_one": "Gesichter indexieren ({{count}})",
+    "indexCount_other": "Gesichter indexieren ({{count}})"
   },
   "indexPicker": {
     "title": "Rohmaterial zum Indizieren wählen",
@@ -54,11 +53,10 @@
     },
     "detail": "Detail:",
     "detailHint": "Analysierte Frames pro Shot. Höher: Die Suche findet mehr, das Indizieren dauert länger.",
-    "parallel": "Parallel",
-    "parallelHint": "Mehrere Clips gleichzeitig verarbeiten, so viele wie der freie VRAM zulässt",
     "reindex": "Neu indizieren",
     "reindexHint": "Baut den Index auch für bereits erledigtes Rohmaterial neu auf und sucht länger nach unlesbaren Bildern",
-    "index": "Indizieren"
+    "indexCount_one": "Indexieren ({{count}})",
+    "indexCount_other": "Indexieren ({{count}})"
   },
   "faceHubDialog": {
     "title": "Gesichter",
@@ -66,31 +64,19 @@
     "characters": "Charaktere"
   },
   "indexStatusBar": {
-    "clips_one": "Clip",
-    "clips_other": "Clips",
-    "plansIndexed_one": "Shot indiziert",
-    "plansIndexed_other": "Shots indiziert",
-    "facesCount_one": "Gesicht",
-    "facesCount_other": "Gesichter",
     "loadingData": "Index wird geladen…",
-    "refreshTooltip": "Status aktualisieren",
     "indexRushAria": "Rohmaterial indizieren",
     "indexingPlans": "Shots werden indiziert…",
     "index": "Indizieren",
     "indexTooltip": "Rohmaterial in Shots zerlegen und für die Suche analysieren",
-    "indexFacesAria": "Gesichter indizieren",
     "faces": "Gesicht",
     "indexingFaces": "Gesichter werden indiziert…",
-    "indexFacesTooltip": "Findet Gesichter Shot für Shot. Kann parallel zur Shot-Indizierung laufen"
+    "indexFacesTooltip": "Findet Gesichter Shot für Shot. Kann parallel zur Shot-Indizierung laufen",
+    "summary_one": "{{rushes}} Rushes · {{shots}} Einstellung indexiert",
+    "summary_other": "{{rushes}} Rushes · {{shots}} Einstellungen indexiert"
   },
   "indexProgress": {
-    "kindPlans": "Shots",
     "kindFaces": "Gesichter",
-    "phaseDetect": "Schnitt",
-    "phaseModel": "Modell lädt",
-    "phaseEmbed": "Indizierung",
-    "phasePrep": "Vorbereitung",
-    "stalled": "Hängt · {{phase}}",
     "detecting": "Shots werden geschnitten",
     "loadingModel": "Modell lädt",
     "indexing": "Indizierung",
@@ -100,10 +86,10 @@
     "stop": "Stoppen",
     "passFast": "Schnellschnitt",
     "passRefine": "Verfeinerung",
-    "gpuHot": "GPU überhitzt · {{temp}} °C",
-    "gpuHotTooltip": "Der NVIDIA-Treiber drosselt die Grafikkarte, um sie zu kühlen: Die Indexierung läuft weiter, nur langsamer. Bessere Kühlung (Kühlständer, Lüfter im Leistungsmodus) bringt die Geschwindigkeit zurück.",
     "fileAria": "Fortschritt von {{file}}",
-    "batchAria": "Fortschritt des Stapels"
+    "batchAria": "Fortschritt des Stapels",
+    "stalledShort": "Reagiert nicht",
+    "countOf": "{{n}} von {{total}}"
   },
   "galleryPanel": {
     "card": {
@@ -202,8 +188,6 @@
   },
   "resultCard": {
     "previewAria": "Vorschau des Shots",
-    "blurry": "unscharf",
-    "blurryTooltip": "Nicht sehr scharf",
     "alreadyRef": "Bereits als Referenz",
     "addAsRef": "Als Referenz hinzufügen",
     "similarShots": "Ähnliche Shots",
@@ -265,19 +249,16 @@
     "scopeAll": "Gesamtes Rohmaterial",
     "placeholder": "Beschreibe den Shot… (@ für einen Charakter)",
     "searchByImageAria": "Per Bild suchen",
-    "searchByImageTooltip": "Per Bild von der Festplatte suchen",
-    "searchInRushesAria": "Im eigenen Rohmaterial suchen",
-    "searchInRushesTooltip": "Im indizierten Rohmaterial suchen",
-    "faceSearchAria": "Suche nach Gesicht",
-    "faceSearchTooltip": "Erkannte Gesichter im Index + Suche per Foto",
-    "charactersAria": "Charaktere",
-    "charactersTooltip": "Bibliothek benannter Charaktere",
     "searchAria": "Suchen",
     "searchTooltip": "Suchen (Enter)",
     "negativePlaceholder": "Ausschließen… (z. B. ohne Person, ohne Text) – negative Suche",
     "clearExclusionAria": "Ausschluss leeren",
     "excludeAria": "Ausschließen",
-    "excludeTooltip": "Negative Suche: was nicht erscheinen soll"
+    "excludeTooltip": "Negative Suche: was nicht erscheinen soll",
+    "imageFromDisk": "Aus einer Datei…",
+    "imageFromRushes": "Aus einer Einstellung deiner Rushes",
+    "peopleAria": "Gesichter und Figuren",
+    "peopleTooltip": "Finde eine benannte Figur oder ein in deinen Rushes erkanntes Gesicht"
   },
   "searchPanel": {
     "dropImage": "Bild hier ablegen",
@@ -289,8 +270,7 @@
     "readyToSearch": "Bereit zur Suche",
     "indexNotBuilt": "Index noch nicht erstellt",
     "readyHint": "Beschreibe einen Shot, zieh ein Bild hinein oder such nach Ähnlichkeit. Verfeinere mit negativer Suche und Relevanzschwelle.",
-    "emptyHint": "Indiziere zuerst Rohmaterial: NetsuRush analysiert die Shots mit SigLIP 2 und speichert den Index lokal.",
-    "clickIndex": "Klicke auf „Indizieren“"
+    "emptyHint": "Indiziere zuerst Rohmaterial: NetsuRush analysiert die Shots mit SigLIP 2 und speichert den Index lokal."
   },
   "shotBrowser": {
     "cutsUnavailable": "Schnitte nicht verfügbar: {{error}}. Prüfe, ob Core-Dienst und Python-Venv laufen (starte NetsuRush neu)."
@@ -411,5 +391,10 @@
     "badgeStart": "Anfang: {{desc}}",
     "badgeEnd": "Ende: {{desc}}",
     "badgeAria": "Bewegung der Einstellung"
+  },
+  "concurrency": {
+    "label": "Gleichzeitig",
+    "auto": "Auto",
+    "hint": "Wie viele Rushes gleichzeitig verarbeitet werden. Auto wählt nach freiem Grafikspeicher, bis zu 3."
   }
 }

@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
-import { Film, Play, ScanSearch, Plus, Aperture, UserCheck, ArrowRightFromLine } from "lucide-react";
+import { Film, Play, ScanSearch, Plus, UserCheck, ArrowRightFromLine } from "lucide-react";
 import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { SendToTimelineIcon } from "@/components/common/SendToTimelineIcon";
 import { type SearchHit } from "@/lib/bridge";
@@ -112,9 +112,9 @@ function ResultCardImpl({
           <Play className="absolute left-1/2 top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 text-white opacity-0 drop-shadow transition-opacity group-hover:opacity-90" />
         )}
 
-        {/* case de sélection (toujours visible si cochée, sinon au survol) — coin haut-gauche
-            car le haut-droite porte déjà le timecode. Cochée, elle est visible : jamais différée. */}
-        {(chrome || selected) && <SelectToggle selected={selected} onToggle={onToggle} className="left-2 top-2 right-auto" />}
+        {/* Case de sélection au coin haut-droit, comme sur toutes les grilles de plans. Cochée, elle
+            reste visible ; sinon elle apparaît au survol. */}
+        {(chrome || selected) && <SelectToggle selected={selected} onToggle={onToggle} className="right-2 top-2" />}
 
         {/* Pastilles en `nr-chip` (fond opaque), JAMAIS en `backdrop-blur` : un backdrop-filter
             posé sur une <video> qui joue force le compositeur à recopier et flouter le fond à
@@ -126,28 +126,11 @@ function ResultCardImpl({
           </span>
           {hit.motion && <MotionBadge motion={hit.motion} interactive={chrome} />}
         </div>
-        <span className="nr-chip absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-white">
-          {fmtPercent(hit.score)}
-        </span>
         {hit.char && (
           <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-white"
             style={{ background: hit.char.color || "rgba(0,0,0,.8)" }}>
             {hit.char.name}
           </span>
-        )}
-        {hit.aesthetic != null && hit.aesthetic < 0 && (
-          chrome ? (
-            <Tooltip>
-              <TooltipTrigger render={<span className="nr-chip absolute bottom-2 right-2 inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-warn)]" />}>
-                <Aperture className="size-3" /> {t("resultCard.blurry")}
-              </TooltipTrigger>
-              <TooltipContent>{t("resultCard.blurryTooltip")}</TooltipContent>
-            </Tooltip>
-          ) : (
-            <span className="nr-chip absolute bottom-2 right-2 inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-warn)]">
-              <Aperture className="size-3" /> {t("resultCard.blurry")}
-            </span>
-          )
         )}
       </div>
 
@@ -236,6 +219,7 @@ function ResultCardImpl({
         </Tooltip>
         </div>
         </>)}
+        <span className="ml-2 shrink-0 text-[11px] tabular-nums text-muted-foreground">{fmtPercent(hit.score)}</span>
       </div>
       </ContextMenuTrigger>
 

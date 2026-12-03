@@ -3,6 +3,7 @@ import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Spinner } from "@/components/ui/spinner";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MentionInput } from "@/components/search/MentionInput";
 import { MotionFilterMenu } from "@/components/search/MotionFilterMenu";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,6 @@ type Props = {
   onSearch: () => void;
   onImage: () => void;
   onRefPicker: () => void;
-  onFace: () => void;
   onCharacters: () => void;
   roster: MentionChar[];         // personnages proposés par le sélecteur @ (roster prêt)
   negativeOpen: boolean;         // ligne d'exclusion dépliée
@@ -33,7 +33,7 @@ type Props = {
 // rush, visage, personnages), exclusion repliable et portée. Hauteur FIXE — c'est elle qui reste
 // collée en haut, donc elle ne doit jamais changer de taille pendant le défilement.
 export function SearchBar({
-  posQuery, setPosQuery, searching, canSearch, onSearch, onImage, onRefPicker, onFace, onCharacters,
+  posQuery, setPosQuery, searching, canSearch, onSearch, onImage, onRefPicker, onCharacters,
   roster, negativeOpen, onToggleNegative, scope, scopeLabel, scopeLoading = false, scopeOpen = false, onOpenScope,
 }: Props) {
   const { t } = useTranslation("search");
@@ -57,29 +57,30 @@ export function SearchBar({
         </TooltipTrigger>
         <TooltipContent>{t("searchBar.excludeTooltip")}</TooltipContent>
       </Tooltip>
+      {/* Image de référence : depuis le disque ou depuis un plan de tes rushs, un seul bouton. */}
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger render={<span className="inline-flex" />}>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className={ghost} aria-label={t("searchBar.searchByImageAria")} />}>
+              <NetsuIcon name="search-add-ref" className="size-4" />
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{t("searchBar.searchByImageAria")}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuItem onClick={onImage}>
+            <NetsuIcon name="image-add" /> {t("searchBar.imageFromDisk")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onRefPicker}>
+            <NetsuIcon name="scope-folder" /> {t("searchBar.imageFromRushes")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" className={ghost} aria-label={t("searchBar.searchByImageAria")} onClick={onImage} />}>
-          <NetsuIcon name="search-add-ref" className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent>{t("searchBar.searchByImageTooltip")}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" className={ghost} aria-label={t("searchBar.searchInRushesAria")} onClick={onRefPicker} />}>
-          <NetsuIcon name="scope-folder" className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent>{t("searchBar.searchInRushesTooltip")}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" className={ghost} aria-label={t("searchBar.faceSearchAria")} onClick={onFace} />}>
-          <NetsuIcon name="search-face" className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent>{t("searchBar.faceSearchTooltip")}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" className={ghost} aria-label={t("searchBar.charactersAria")} onClick={onCharacters} />}>
+        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" className={ghost} aria-label={t("searchBar.peopleAria")} onClick={onCharacters} />}>
           <NetsuIcon name="scope-characters" className="size-4" />
         </TooltipTrigger>
-        <TooltipContent>{t("searchBar.charactersTooltip")}</TooltipContent>
+        <TooltipContent className="max-w-64">{t("searchBar.peopleTooltip")}</TooltipContent>
       </Tooltip>
       <MotionFilterMenu />
 

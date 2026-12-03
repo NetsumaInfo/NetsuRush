@@ -30,11 +30,10 @@
     "facesShort_one": "顔 {{count}} 件",
     "facesShort_other": "顔 {{count}} 件",
     "notIndexed": "インデックス未作成",
-    "parallel": "並列",
-    "parallelHint": "空き VRAM の許す範囲で、複数の素材を同時に処理します",
     "reindex": "再インデックス",
     "reindexHint": "処理済みの素材でも顔を探し直します",
-    "indexFaces": "顔のインデックスを作成"
+    "indexCount_one": "顔をインデックス（{{count}}）",
+    "indexCount_other": "顔をインデックス（{{count}}）"
   },
   "indexPicker": {
     "title": "インデックスを作成する素材を選択",
@@ -54,11 +53,10 @@
     },
     "detail": "詳細度：",
     "detailHint": "1 ショットあたりに解析する画像の枚数。多いほど検索でヒットしやすくなりますが、インデックス作成に時間がかかります。",
-    "parallel": "並列",
-    "parallelHint": "空き VRAM の許す範囲で、複数の素材を同時に処理します",
     "reindex": "再インデックス",
     "reindexHint": "処理済みの素材でもインデックスを作り直し、読めないフレームをより長く探します",
-    "index": "インデックス作成"
+    "indexCount_one": "インデックス作成（{{count}}）",
+    "indexCount_other": "インデックス作成（{{count}}）"
   },
   "faceHubDialog": {
     "title": "顔",
@@ -66,31 +64,19 @@
     "characters": "キャラクター"
   },
   "indexStatusBar": {
-    "clips_one": "クリップ",
-    "clips_other": "クリップ",
-    "plansIndexed_one": "ショットをインデックス済み",
-    "plansIndexed_other": "ショットをインデックス済み",
-    "facesCount_one": "顔",
-    "facesCount_other": "顔",
     "loadingData": "インデックスを読み込み中…",
-    "refreshTooltip": "状態を更新",
     "indexRushAria": "素材のインデックスを作成",
     "indexingPlans": "ショット処理中…",
     "index": "インデックス作成",
     "indexTooltip": "素材をショットに分割し、検索用に解析します",
-    "indexFacesAria": "顔のインデックスを作成",
     "faces": "顔",
     "indexingFaces": "顔を処理中…",
-    "indexFacesTooltip": "ショットごとに顔を見つけます。ショットのインデックス作成と並行して実行できます"
+    "indexFacesTooltip": "ショットごとに顔を見つけます。ショットのインデックス作成と並行して実行できます",
+    "summary_one": "素材 {{rushes}} 本 · カット {{shots}} 件をインデックス済み",
+    "summary_other": "素材 {{rushes}} 本 · カット {{shots}} 件をインデックス済み"
   },
   "indexProgress": {
-    "kindPlans": "ショット",
     "kindFaces": "顔",
-    "phaseDetect": "カット検出",
-    "phaseModel": "モデル読み込み",
-    "phaseEmbed": "インデックス作成",
-    "phasePrep": "準備",
-    "stalled": "停滞 · {{phase}}",
     "detecting": "ショットのカット検出",
     "loadingModel": "モデル読み込み",
     "indexing": "インデックス作成",
@@ -100,10 +86,10 @@
     "stop": "停止",
     "passFast": "高速カット",
     "passRefine": "精緻化",
-    "gpuHot": "GPU 過熱 · {{temp}} °C",
-    "gpuHotTooltip": "NVIDIA ドライバーが冷却のためにグラフィックカードを制限しています。インデックスは続行しますが、速度が落ちます。冷却を改善する（冷却台、ファンをパフォーマンスモードに）と速度が戻ります。",
     "fileAria": "{{file}} の進行状況",
-    "batchAria": "バッチ全体の進行状況"
+    "batchAria": "バッチ全体の進行状況",
+    "stalledShort": "応答なし",
+    "countOf": "{{n}} / {{total}}"
   },
   "galleryPanel": {
     "card": {
@@ -202,8 +188,6 @@
   },
   "resultCard": {
     "previewAria": "ショットのプレビュー",
-    "blurry": "ブレ",
-    "blurryTooltip": "ピントが甘い",
     "alreadyRef": "リファレンス済み",
     "addAsRef": "リファレンスに追加",
     "similarShots": "類似ショット",
@@ -265,19 +249,16 @@
     "scopeAll": "すべての素材",
     "placeholder": "ショットを説明…（@ でキャラクターを指定）",
     "searchByImageAria": "画像で検索",
-    "searchByImageTooltip": "ディスク上の画像で検索",
-    "searchInRushesAria": "素材から検索",
-    "searchInRushesTooltip": "インデックス済みの素材から検索",
-    "faceSearchAria": "顔で検索",
-    "faceSearchTooltip": "インデックス内で検出された顔＋写真で検索",
-    "charactersAria": "キャラクター",
-    "charactersTooltip": "名前付きキャラクターのライブラリ",
     "searchAria": "検索",
     "searchTooltip": "検索（Enter）",
     "negativePlaceholder": "除外…（例：人物なし、文字なし）— 除外条件",
     "clearExclusionAria": "除外条件をクリア",
     "excludeAria": "除外",
-    "excludeTooltip": "除外クエリ：表示したくない要素"
+    "excludeTooltip": "除外クエリ：表示したくない要素",
+    "imageFromDisk": "ファイルから…",
+    "imageFromRushes": "素材のカットから",
+    "peopleAria": "顔とキャラクター",
+    "peopleTooltip": "名前付きキャラクターや素材内で見つかった顔を探す"
   },
   "searchPanel": {
     "dropImage": "画像をドロップ",
@@ -289,8 +270,7 @@
     "readyToSearch": "検索の準備完了",
     "indexNotBuilt": "インデックス未作成",
     "readyHint": "ショットを説明するか、画像をドラッグするか、類似で検索します。除外条件と一致度のしきい値で絞り込めます。",
-    "emptyHint": "まず素材のインデックスを作成してください。NetsuRush が SigLIP 2 でショットを解析し、インデックスをローカルに保存します。",
-    "clickIndex": "「インデックス作成」をクリック"
+    "emptyHint": "まず素材のインデックスを作成してください。NetsuRush が SigLIP 2 でショットを解析し、インデックスをローカルに保存します。"
   },
   "shotBrowser": {
     "cutsUnavailable": "カットを利用できません：{{error}}。core サービスと Python の venv が動作しているか確認してください（NetsuRush を再起動）。"
@@ -411,5 +391,10 @@
     "badgeStart": "冒頭：{{desc}}",
     "badgeEnd": "末尾：{{desc}}",
     "badgeAria": "カットの動き"
+  },
+  "concurrency": {
+    "label": "同時",
+    "auto": "自動",
+    "hint": "同時に処理する素材の数。自動は空きビデオメモリに応じて最大 3 まで選びます。"
   }
 }

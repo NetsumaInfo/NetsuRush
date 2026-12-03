@@ -30,11 +30,10 @@
     "facesShort_one": "{{count}} visage",
     "facesShort_other": "{{count}} visages",
     "notIndexed": "pas encore indexé",
-    "parallel": "Parallèle",
-    "parallelHint": "Traiter plusieurs rushs à la fois, autant que la VRAM libre en autorise",
     "reindex": "Ré-indexer",
     "reindexHint": "Repère à nouveau les visages, même sur les rushs déjà faits",
-    "indexFaces": "Indexer les visages"
+    "indexCount_one": "Indexer les visages ({{count}})",
+    "indexCount_other": "Indexer les visages ({{count}})"
   },
   "indexPicker": {
     "title": "Choisir les rushs à indexer",
@@ -54,11 +53,10 @@
     },
     "detail": "Détail :",
     "detailHint": "Images analysées par plan. Plus haut : la recherche trouve plus de choses, l'indexation dure plus longtemps.",
-    "parallel": "Parallèle",
-    "parallelHint": "Traiter plusieurs rushs à la fois, autant que la VRAM libre en autorise",
     "reindex": "Ré-indexer",
     "reindexHint": "Refait l'index même si le rush est déjà fait, en cherchant plus longtemps les images illisibles",
-    "index": "Indexer"
+    "indexCount_one": "Indexer ({{count}})",
+    "indexCount_other": "Indexer ({{count}})"
   },
   "faceHubDialog": {
     "title": "Visages",
@@ -66,31 +64,19 @@
     "characters": "Personnages"
   },
   "indexStatusBar": {
-    "clips_one": "clip",
-    "clips_other": "clips",
-    "plansIndexed_one": "plan indexé",
-    "plansIndexed_other": "plans indexés",
-    "facesCount_one": "visage",
-    "facesCount_other": "visages",
     "loadingData": "Chargement de l'index…",
-    "refreshTooltip": "Rafraîchir le statut",
     "indexRushAria": "Indexer des rushs",
     "indexingPlans": "Plans en cours…",
     "index": "Indexer",
     "indexTooltip": "Découper des rushs en plans et les analyser pour la recherche",
-    "indexFacesAria": "Indexer les visages",
-    "faces": "Visage",
+    "faces": "Visages",
     "indexingFaces": "Visages en cours…",
-    "indexFacesTooltip": "Repère les visages plan par plan. Peut tourner en même temps que l'indexation des plans"
+    "indexFacesTooltip": "Repère les visages plan par plan. Peut tourner en même temps que l'indexation des plans",
+    "summary_one": "{{rushes}} rushs · {{shots}} plan indexé",
+    "summary_other": "{{rushes}} rushs · {{shots}} plans indexés"
   },
   "indexProgress": {
-    "kindPlans": "Plans",
     "kindFaces": "Visages",
-    "phaseDetect": "découpe",
-    "phaseModel": "chargement modèle",
-    "phaseEmbed": "indexation",
-    "phasePrep": "préparation",
-    "stalled": "Bloqué · {{phase}}",
     "detecting": "Découpe des plans",
     "loadingModel": "Chargement modèle",
     "indexing": "Indexation",
@@ -100,10 +86,10 @@
     "stop": "Arrêter",
     "passFast": "Découpe rapide",
     "passRefine": "Affinage",
-    "gpuHot": "GPU en surchauffe · {{temp}} °C",
-    "gpuHotTooltip": "Le pilote NVIDIA bride la carte graphique pour la refroidir : l'indexation continue, mais plus lentement. Une meilleure ventilation (support ventilé, ventilateurs en mode performance) lui rend sa vitesse.",
     "fileAria": "Progression de {{file}}",
-    "batchAria": "Progression du lot"
+    "batchAria": "Progression du lot",
+    "stalledShort": "Ne répond plus",
+    "countOf": "{{n}} sur {{total}}"
   },
   "galleryPanel": {
     "card": {
@@ -202,8 +188,6 @@
   },
   "resultCard": {
     "previewAria": "Aperçu du plan",
-    "blurry": "flou",
-    "blurryTooltip": "Peu net",
     "alreadyRef": "Déjà en référence",
     "addAsRef": "Ajouter en référence",
     "similarShots": "Plans similaires",
@@ -265,19 +249,16 @@
     "scopeAll": "Tous les rushs",
     "placeholder": "Décris le plan… (@ pour citer un personnage)",
     "searchByImageAria": "Chercher par image",
-    "searchByImageTooltip": "Chercher par image du disque",
-    "searchInRushesAria": "Chercher dans mes rush",
-    "searchInRushesTooltip": "Chercher dans les rushs indexés",
-    "faceSearchAria": "Recherche par visage",
-    "faceSearchTooltip": "Visages détectés dans l'index + recherche par photo",
-    "charactersAria": "Personnages",
-    "charactersTooltip": "Bibliothèque de personnages nommés",
     "searchAria": "Chercher",
     "searchTooltip": "Chercher (Entrée)",
     "negativePlaceholder": "Exclure… (ex. : sans personne, sans texte) — requête négative",
     "clearExclusionAria": "Effacer l'exclusion",
     "excludeAria": "Exclure",
-    "excludeTooltip": "Requête négative : ce qu'on ne veut pas voir"
+    "excludeTooltip": "Requête négative : ce qu'on ne veut pas voir",
+    "imageFromDisk": "Depuis un fichier…",
+    "imageFromRushes": "Depuis un plan de tes rushs",
+    "peopleAria": "Visages et personnages",
+    "peopleTooltip": "Retrouve un personnage nommé ou un visage repéré dans tes rushs"
   },
   "searchPanel": {
     "dropImage": "Dépose une image",
@@ -289,8 +270,7 @@
     "readyToSearch": "Prêt à chercher",
     "indexNotBuilt": "Index non construit",
     "readyHint": "Décris un plan, glisse une image, ou cherche par similarité. Affine avec une requête négative et le seuil de pertinence.",
-    "emptyHint": "Indexe d'abord des rushs : NetsuRush analyse les plans avec SigLIP 2 et conserve l'index en local.",
-    "clickIndex": "Clique « Indexer »"
+    "emptyHint": "Indexe d'abord des rushs : NetsuRush analyse les plans avec SigLIP 2 et conserve l'index en local."
   },
   "shotBrowser": {
     "cutsUnavailable": "Découpes indisponibles : {{error}}. Vérifie que le service core et le venv Python sont actifs (relance NetsuRush)."
@@ -411,5 +391,10 @@
     "badgeStart": "Début : {{desc}}",
     "badgeEnd": "Fin : {{desc}}",
     "badgeAria": "Mouvement du plan"
+  },
+  "concurrency": {
+    "label": "En même temps",
+    "auto": "Auto",
+    "hint": "Nombre de rushs traités en même temps. Auto choisit selon la mémoire vidéo libre, jusqu'à 3."
   }
 }

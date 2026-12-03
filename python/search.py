@@ -154,7 +154,6 @@ def _start_standby_watch():
 
 HEARTBEAT_SEC = 4.0      # beat while a command works, so the UI never mistakes slow for stuck
 WORK_WINDOW_SEC = 90.0   # no CPU spent by the daemon or its ffmpeg for this long = really stuck
-GPU_CHECK_SEC = 15.0
 
 
 def _work_clock():
@@ -173,37 +172,11 @@ def _work_clock():
         return None
 
 
-def _gpu_hot():
-    """Temperature of an NVIDIA GPU the driver is throttling for heat, else None."""
-    import shutil
-    import subprocess
-    exe = shutil.which("nvidia-smi")
-    if not exe:
-        return None
-    try:
-        out = subprocess.run(
-            [exe, "--query-gpu=temperature.gpu,clocks_event_reasons.sw_thermal_slowdown,"
-             "clocks_event_reasons.hw_thermal_slowdown", "--format=csv,noheader,nounits"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5,
-            creationflags=0x08000000 if os.name == "nt" else 0).stdout.decode()
-    except Exception:  # noqa: BLE001
-        return None
-    for line in out.splitlines():
-        parts = [x.strip() for x in line.split(",")]
-        if len(parts) >= 3 and "Active" in (parts[1], parts[2]):
-            try:
-                return int(float(parts[0]))
-            except ValueError:
-                return 0
-    return None
-
-
 def _start_heartbeat(busy):
     """While a command runs, write `STAGE:beat` every few seconds so the UI tells a slow job (a GPU
     throttled by heat runs 8x slower and goes 30 s between progress lines) from a stuck one. A beat
     is only sent while the daemon or its ffmpeg actually burns CPU: a real deadlock stops the beats,
-    and the UI and the core watchdog then see it as before. Also reports `STAGE:gpu:hot:<°C>` /
-    `STAGE:gpu:ok` when the driver throttles the GPU for heat, so the UI can say why it is slow."""
+    and the UI and the core watchdog then see it as before."""
     import threading
 
     def write(line):
@@ -213,7 +186,7 @@ def _start_heartbeat(busy):
             pass
 
     def run():
-        last_clock, last_work, last_gpu, hot = _work_clock(), time.monotonic(), 0.0, None
+        last_clock, last_work = _work_clock(), time.monotonic()
         while True:
             time.sleep(HEARTBEAT_SEC)
             if not busy.lock.locked():
@@ -227,15 +200,6 @@ def _start_heartbeat(busy):
             if now - last_work > WORK_WINDOW_SEC:
                 continue
             write("STAGE:beat")
-            if now - last_gpu >= GPU_CHECK_SEC:
-                last_gpu = now
-                # Repeated while hot: each clip's progress router starts from a clean state.
-                temp = _gpu_hot()
-                if temp is not None:
-                    write("STAGE:gpu:hot:%d" % temp)
-                elif hot is not None:
-                    write("STAGE:gpu:ok")
-                hot = temp
 
     threading.Thread(target=run, name="index-heartbeat", daemon=True).start()
 
