@@ -19,11 +19,54 @@ from detect import file_mtime
 
 from . import media
 from .catalog import path_chunks
+from .config import DECODE_WORKERS
 from .db import db_emb
 from .faceengines import engines
 
 # Tables de l'index de visages, dans l'ordre de transfert (données puis marqueur de complétion).
 FACE_TABLES = ["face_embeddings_v2", "face_index_runs_v1"]
+
+
+_DETECT_EDGE = 720    # long edge the face engines work on (they resize again anyway)
+_THUMB_EDGE = 1600    # long edge the face thumbnails are cut from, so they stay sharp
+
+
+def _detect_size(hi):
+    """The detection frame from the thumbnail frame, as ffmpeg's own scale to 720 would give it."""
+    if hi is None or max(hi.size) <= _DETECT_EDGE:
+        return hi
+    from PIL import Image
+    ratio = _DETECT_EDGE / float(max(hi.size))
+    size = (max(1, int(hi.width * ratio)), max(1, int(hi.height * ratio)))
+    return hi.resize(size, Image.BICUBIC)
+
+
+def _prefetched(path, scenes):
+    """Yield (index, shot, thumbnail frame, detection frame) in order, decoding ahead.
+
+    Decoding was half the time of a shot and ran in series with detection; DECODE_WORKERS ffmpeg
+    runs now work ahead while the engines handle the current shot. One decode per shot at the
+    thumbnail size, reduced here for detection, also replaces the two ffmpeg runs per shot."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def fetch(sc):
+        s0 = float(sc.get("start", 0) or 0); s1 = float(sc.get("end", 0) or 0)
+        hi = media.grab_ffmpeg(path, (s0 + s1) / 2.0, max_edge=_THUMB_EDGE)
+        return hi, _detect_size(hi)
+
+    ahead = DECODE_WORKERS * 2 + 2
+    pool = ThreadPoolExecutor(max_workers=DECODE_WORKERS)
+    futures = {}
+    try:
+        for j in range(min(ahead, len(scenes))):
+            futures[j] = pool.submit(fetch, scenes[j])
+        for i, sc in enumerate(scenes):
+            if i + ahead < len(scenes):
+                futures[i + ahead] = pool.submit(fetch, scenes[i + ahead])
+            hi, pil = futures.pop(i).result()
+            yield i, sc, hi, pil
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 def _thumb_uri(pil):
@@ -245,15 +288,15 @@ def cmd_face_index(path, force=False, cut_model=None, detect_options=None):
         con.commit()
         batch.clear()
 
-    for i, sc in enumerate(scenes):
+    for i, sc, hi_mid, pil in _prefetched(path, scenes):
         sys.stderr.write("STAGE:prog:%d/%d\n" % (i + 1, total)); sys.stderr.flush()
         s0 = float(sc.get("start", 0) or 0); s1 = float(sc.get("end", 0) or 0)
         mid_sec = (s0 + s1) / 2.0
         f0 = sc.get("startFrame"); f1 = sc.get("endFrame")
         mid_frame = int((int(f0) + int(f1)) // 2) if f0 is not None and f1 is not None else None
-        pil = media.grab_ffmpeg(path, mid_sec, max_edge=720)
         if pil is None:
             continue
+        picked_alt = False
         detected = _detect_all(pil)
         if not detected:
             # Escalade : le perso peut être hors champ pile au MILIEU du plan (dos tourné, cut-away)
@@ -267,7 +310,7 @@ def cmd_face_index(path, force=False, cut_model=None, detect_options=None):
                     continue
                 d2 = _detect_all(alt)
                 if d2:
-                    pil, detected, mid_sec = alt, d2, alt_sec
+                    pil, detected, mid_sec, picked_alt = alt, d2, alt_sec, True
                     break
         if not detected:
             continue
@@ -275,7 +318,12 @@ def cmd_face_index(path, force=False, cut_model=None, detect_options=None):
         # crop de visage dessus fait ~100px → flou une fois affiché. On re-décode la frame en haute
         # résolution UNE fois par plan avec visage, et on découpe les vignettes dedans (bbox mise à
         # l'échelle). Sources ≤720p : pas de re-grab (rien à gagner). Échec du grab → repli 720.
-        hi = media.grab_ffmpeg(path, mid_sec, max_edge=1600) if max(pil.size) >= 720 else None
+        # The middle frame was already decoded at that size ahead of time; only a fallback frame
+        # (25 % or 75 %) still needs its own high-resolution decode.
+        if picked_alt:
+            hi = media.grab_ffmpeg(path, mid_sec, max_edge=_THUMB_EDGE) if max(pil.size) >= _DETECT_EDGE else None
+        else:
+            hi = hi_mid if hi_mid is not pil else None
         hs = (hi.width / float(pil.width)) if hi is not None and pil.width else 0.0
         for domain, found in detected.items():
             eng = engs[domain]
