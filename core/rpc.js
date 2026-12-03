@@ -746,8 +746,8 @@ function createRpc() {
     "boost:setEnableProxies": ([app, on]) => adobeBoost.setEnableProxies(app, on),
 
     // --- Recherche SigLIP 2 ---
-    "search:index": guarded(([p, force, frames, model, options]) =>
-      sidecars.searchIndex(ev, "index", { path: p, force: !!force, frames: frames || undefined, model: model || undefined, options: options || {} }, "clip")),
+    "search:index": guarded(([p, force, frames, model, options, skipMotion]) =>
+      sidecars.searchIndex(ev, "index", { path: p, force: !!force, frames: frames || undefined, model: model || undefined, options: options || {}, skipMotion: !!skipMotion }, "clip")),
     "search:run": ([opts]) =>
       sidecars.queryReq("search", {
         text: opts?.text || "",

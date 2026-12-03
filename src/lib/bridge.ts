@@ -2743,7 +2743,8 @@ export interface NrApi {
   rotoExport(opts: { format: string; mode?: string; out?: string; obj?: number; bg?: string }): Promise<RotoResult>;
   rotoObjectRemove(opts: RotoRemoveOpts): Promise<RotoResult>;
   onRotoProgress(cb: (p: RotoProgress) => void): () => void;
-  indexClip(filePath: string, force?: boolean, frames?: SamplingFrames, model?: DetectModel, options?: DetectOptions): Promise<IndexResult>;
+  // skipMotion: fast first pass of a two-stage index (the refined pass measures motion).
+  indexClip(filePath: string, force?: boolean, frames?: SamplingFrames, model?: DetectModel, options?: DetectOptions, skipMotion?: boolean): Promise<IndexResult>;
   // Nb d'indexations à lancer en parallèle selon la VRAM libre (1 = séquentiel). Pour le mode parallèle.
   indexConcurrency(): Promise<number>;
   warmSearchIndex(): Promise<{ ok: boolean; count?: number; backend?: string | null; error?: string | null }>;
