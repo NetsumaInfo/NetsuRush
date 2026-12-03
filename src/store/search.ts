@@ -652,6 +652,9 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       for (const pass of passes) {
       if (stopped) break;
       const cutModel = pass.model;
+      // The fast pass is followed by the refined one: motion tags and thumbnails keyed on its cut
+      // would be thrown away as soon as the boundaries move, so they wait for the refined pass.
+      const fastPass = twoStage && pass !== passes[passes.length - 1];
       const named = (file: string) => (pass.label ? `${pass.label} · ${file}` : file);
 
       const conc = await resolveConcurrency(get().indexConcurrency, total);
@@ -682,10 +685,10 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
             fileTrack.stop();
             fileTrack = fileBar();
             set({ indexBusy: { file: named(basename(paths[i])), pct: track.value(), done: i, total, phase: "", ts: Date.now(), filePct: 0 } });
-            const r = await withDaemonRetry(() => nr.indexClip(paths[i], force, frames, cutModel, detectionOptionsFor(cutModel, get().detectionOptions)), () => get().indexCancel);   // force = seek précis + retraite tout ; frames = images par plan ; cutModel = découpe
+            const r = await withDaemonRetry(() => nr.indexClip(paths[i], force, frames, cutModel, detectionOptionsFor(cutModel, get().detectionOptions), fastPass), () => get().indexCancel);   // force = seek précis + retraite tout ; frames = images par plan ; cutModel = découpe
             if (isCanceled(r)) { stopped = true; break; }
             if (r.error) { failed++; lastErr = r.error; }   // on saute le clip fautif, on continue le reste
-            else void warmIndexedThumbs(paths[i]);
+            else if (!fastPass) void warmIndexedThumbs(paths[i]);
           }
         } finally {
           off();
@@ -728,10 +731,10 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
             if (i >= total) return;
             running++; live.set(paths[i], 0); bump();
             try {
-              const r = await withDaemonRetry(() => nr.indexClip(paths[i], force, frames, cutModel, detectionOptionsFor(cutModel, get().detectionOptions)), () => get().indexCancel);
+              const r = await withDaemonRetry(() => nr.indexClip(paths[i], force, frames, cutModel, detectionOptionsFor(cutModel, get().detectionOptions), fastPass), () => get().indexCancel);
               if (isCanceled(r)) { stopped = true; running--; return; }
               if (r.error) { failed++; lastErr = r.error; }
-              else void warmIndexedThumbs(paths[i]);
+              else if (!fastPass) void warmIndexedThumbs(paths[i]);
             } catch (e) { failed++; lastErr = errorText(e); }
             live.delete(paths[i]);
             running--; done++; bump();

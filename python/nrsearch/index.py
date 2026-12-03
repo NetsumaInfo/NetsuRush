@@ -107,7 +107,9 @@ def _index_image(path, mt, force=False):
     return {"ok": True, "file": path, "indexed": 1, "total": 1, "cached": False, "error": None}
 
 
-def cmd_index(path, force=False, frames=None, cut_model=None, detect_options=None):
+def cmd_index(path, force=False, frames=None, cut_model=None, detect_options=None, skip_motion=False):
+    # skip_motion: a fast first pass that a refined pass will follow. Motion is kept only for shots
+    # whose boundaries do not move, so measuring it on the keyframe cut was mostly thrown away.
     # NB : `cut_model` (modèle de DÉCOUPE) ≠ le module `model` (SigLIP) importé en tête — surtout ne
     # pas nommer ce paramètre `model`, ça masquerait le module (model.free_memory/load plus bas).
     asked_frames = sampling_frames(frames if frames in (1, 2, 3) else DEFAULT_SAMPLING_FRAMES)
@@ -158,7 +160,8 @@ def cmd_index(path, force=False, frames=None, cut_model=None, detect_options=Non
         def beat(done_shots, total_shots):
             sys.stderr.write("PHASE:embed\nSTAGE:prog:%d/%d\n" % (done_shots, max(1, total_shots)))
             sys.stderr.flush()
-        _motion_pass(con, path, mt, fps, scenes, cut_key, False, beat)
+        if not skip_motion:
+            _motion_pass(con, path, mt, fps, scenes, cut_key, False, beat)
         con.close()
         return {"ok": True, "file": path, "indexed": 0, "total": n, "cached": True, "error": None}
     if n == 0:  # aucun plan détecté (fichier illisible, audio) → l'index existant reste intact
@@ -320,7 +323,8 @@ def cmd_index(path, force=False, frames=None, cut_model=None, detect_options=Non
     # beat during it, the UI declared the indexing stalled in the middle of normal work.
     # The motion pass (after the embedding, CPU only) gets its own third of the bar when it will run.
     work = {"decoded": 0, "embedded": 0.0, "motion": 0}
-    motion_due = bool(MOTION_ENABLED and fps and (force or not motion.is_current(con, path, mt, cut_key, n)))
+    motion_due = bool(MOTION_ENABLED and fps and not skip_motion
+                      and (force or not motion.is_current(con, path, mt, cut_key, n)))
     parts = 3 if motion_due else 2
 
     def report():
@@ -392,8 +396,10 @@ def cmd_index(path, force=False, frames=None, cut_model=None, detect_options=Non
         queue = iter(segments)
         inflight = set()
 
+        # Segments in flight: deep enough that decoding keeps going while a batch embeds (finished
+        # segments wait in `ready`), bounded so memory stays a few chunks of 512 px frames.
         def fill():
-            while len(inflight) < DECODE_WORKERS + 2:
+            while len(inflight) < DECODE_WORKERS * 2 + 2:
                 seg = next(queue, None)
                 if seg is None:
                     return

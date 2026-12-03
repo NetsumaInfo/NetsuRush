@@ -43,7 +43,8 @@ def _dispatch(cmd, req):
         return cmd_warm()
     if cmd == "index":
         return cmd_index(req.get("path", ""), bool(req.get("force")), req.get("frames"),
-                         cut_model=req.get("model"), detect_options=req.get("options") or {})
+                         cut_model=req.get("model"), detect_options=req.get("options") or {},
+                         skip_motion=bool(req.get("skipMotion")))
     if cmd == "shots":
         return cmd_shots(req.get("path", ""))
     if cmd == "face-index":

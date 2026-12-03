@@ -882,7 +882,7 @@ export function makeCoreClient(): NrApi {
     rotoExport: (opts) => call("roto:export", [opts]),
     rotoObjectRemove: (opts) => call("roto:objectRemove", [opts]),
     onRotoProgress: (cb) => on("roto:progress", cb as (p: unknown) => void),
-    indexClip: (p, force, frames, model, options) => call("search:index", [p, force, frames, model, options]),
+    indexClip: (p, force, frames, model, options, skipMotion) => call("search:index", [p, force, frames, model, options, skipMotion]),
     indexConcurrency: () => call("search:concurrency"),
     warmSearchIndex: () => call("search:warm"),
     runSearch: (opts) => call("search:run", [opts]),
