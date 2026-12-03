@@ -118,7 +118,7 @@ export interface SearchSlice {
   // filePct = progress of the CURRENT file (sequential runs): a 26-rush batch gives one file under 4 %
   // of the batch bar, which then looks frozen for minutes while the file is being worked on.
   indexBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; filePct?: number } | null;
-  faceBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number } | null;   // indexation VISAGES (indépendante des plans)
+  faceBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; filePct?: number } | null;   // indexation VISAGES (indépendante des plans)
   indexCancel: boolean;           // demande d'arrêt : la boucle d'indexation (plans) s'arrête au clip suivant
   faceCancel: boolean;            // idem pour l'indexation des visages (annulation indépendante)
   // Rushes indexed at the same time: "auto" lets the core pick from free VRAM (max 3), a number forces it.
@@ -557,6 +557,13 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       // clip. En parallèle elle est pilotée par bump() (agrégat clips) : à N daemons le pct
       // par-clip est ambigu.
       const track = createSmoothProgress((pct) => scheduleFaceProg({ pct }));
+      // The main bar follows ONE file, as for shots: one episode of a season is a few percent of
+      // the batch, so a batch-only bar crept by a point a minute and read as stuck for an hour.
+      const fileBar = () => createSmoothProgress((filePct) => {
+        const b = get().faceBusy;
+        if (b && b.filePct !== filePct) set({ faceBusy: { ...b, filePct } });
+      });
+      let fileTrack = fileBar();
       const off = conc <= 1
         ? nr.onSearchProgress((p) => {
             if (p.kind !== "face") return;
@@ -564,6 +571,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
             if (!b) return;
             if (p.phase) scheduleFaceProg({ pct: null, phase: p.phase });
             track.to(batchProgress(b.done, b.total, p.pct), batchCeiling(b.done, b.total));
+            if (p.pct != null) fileTrack.to(Math.min(99, (p.pct / 95) * 100));
           })
         : () => {};
       let offLive = () => {};   // per-clip progress of a parallel run, set below
@@ -577,7 +585,9 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
           for (let i = 0; i < total; i++) {
             if (get().faceCancel) { stopped = true; break; }
             track.to(batchProgress(i, total, 0), batchCeiling(i, total));
-            set({ faceBusy: { file: basename(paths[i]), pct: track.value(), done: i, total, phase: "", ts: Date.now() } });
+            fileTrack.stop();
+            fileTrack = fileBar();
+            set({ faceBusy: { file: basename(paths[i]), pct: track.value(), done: i, total, phase: "", ts: Date.now(), filePct: 0 } });
             const r = await withDaemonRetry(() => nr.faceIndex(paths[i], force, cutModel, detectionOptionsFor(cutModel, get().detectionOptions)), () => get().faceCancel);
             if (isCanceled(r)) { stopped = true; break; }
             if (r.error) { failed++; lastErr = r.error; }
@@ -592,18 +602,29 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
           const live = new Map<string, number>();
           const liveSum = () => { let s = 0; for (const v of live.values()) s += Math.max(0, Math.min(1, v / 95)); return s; };
           const aim = () => track.to(Math.round(((done + liveSum()) / total) * 100), batchCeiling(done, total, running));
+          // Main bar = the oldest clip in flight (Map keeps insertion order), restarted when it ends.
+          let followed: string | undefined;
+          const follow = () => {
+            const oldest = live.keys().next().value;
+            if (oldest !== followed) { followed = oldest; fileTrack.stop(); fileTrack = fileBar(); }
+            if (oldest != null) fileTrack.to(Math.min(99, ((live.get(oldest) ?? 0) / 95) * 100));
+          };
           const bump = () => {
             aim();
+            const prev = get().faceBusy;
             set({ faceBusy: {
               file: i18n.t("search:store.parallelRunning", { running, conc }),
               pct: track.value(), done, total, phase: "embed", ts: Date.now(),
+              filePct: prev?.filePct ?? 0,
             } });
+            follow();
           };
           bump();
           offLive = nr.onSearchProgress((p) => {
             if (p.kind !== "face" || !p.file || p.pct == null || !live.has(p.file)) return;
             live.set(p.file, Math.max(live.get(p.file) ?? 0, p.pct));
             aim();
+            follow();
           });
           const worker = async () => {
             for (;;) {
@@ -627,6 +648,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
         off();
         offLive();
         track.stop();
+        fileTrack.stop();
         set({ faceBusy: null, faceCancel: false });
       }
       if (stopped) set({ searchError: i18n.t("search:store.faceIndexingStopped") });
