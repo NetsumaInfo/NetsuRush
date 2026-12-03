@@ -30,11 +30,10 @@
     "facesShort_one": "{{count}} face",
     "facesShort_other": "{{count}} faces",
     "notIndexed": "not indexed yet",
-    "parallel": "Parallel",
-    "parallelHint": "Process several clips at once, as many as free VRAM allows",
     "reindex": "Reindex",
     "reindexHint": "Finds faces again, even in clips already done",
-    "indexFaces": "Index faces"
+    "indexCount_one": "Index faces ({{count}})",
+    "indexCount_other": "Index faces ({{count}})"
   },
   "indexPicker": {
     "title": "Choose the footage to index",
@@ -54,11 +53,10 @@
     },
     "detail": "Detail:",
     "detailHint": "Frames analyzed per shot. Higher: search finds more, indexing takes longer.",
-    "parallel": "Parallel",
-    "parallelHint": "Process several clips at once, as many as free VRAM allows",
     "reindex": "Reindex",
     "reindexHint": "Rebuilds the index even for a clip already done, searching longer for unreadable frames",
-    "index": "Index"
+    "indexCount_one": "Index ({{count}})",
+    "indexCount_other": "Index ({{count}})"
   },
   "faceHubDialog": {
     "title": "Faces",
@@ -66,31 +64,19 @@
     "characters": "Characters"
   },
   "indexStatusBar": {
-    "clips_one": "clip",
-    "clips_other": "clips",
-    "plansIndexed_one": "shot indexed",
-    "plansIndexed_other": "shots indexed",
-    "facesCount_one": "face",
-    "facesCount_other": "faces",
     "loadingData": "Loading index…",
-    "refreshTooltip": "Refresh status",
     "indexRushAria": "Index footage",
     "indexingPlans": "Shots in progress…",
     "index": "Index",
     "indexTooltip": "Cut clips into shots and analyze them for search",
-    "indexFacesAria": "Index faces",
     "faces": "Faces",
     "indexingFaces": "Faces in progress…",
-    "indexFacesTooltip": "Finds faces shot by shot. Can run at the same time as shot indexing"
+    "indexFacesTooltip": "Finds faces shot by shot. Can run at the same time as shot indexing",
+    "summary_one": "{{rushes}} rushes · {{shots}} shot indexed",
+    "summary_other": "{{rushes}} rushes · {{shots}} shots indexed"
   },
   "indexProgress": {
-    "kindPlans": "Shots",
     "kindFaces": "Faces",
-    "phaseDetect": "cutting",
-    "phaseModel": "loading model",
-    "phaseEmbed": "indexing",
-    "phasePrep": "preparation",
-    "stalled": "Stalled · {{phase}}",
     "detecting": "Detecting shots",
     "loadingModel": "Loading model",
     "indexing": "Indexing",
@@ -100,10 +86,10 @@
     "stop": "Stop",
     "passFast": "Fast cut",
     "passRefine": "Refining",
-    "gpuHot": "GPU overheating · {{temp}} °C",
-    "gpuHotTooltip": "The NVIDIA driver is throttling the graphics card to cool it down: indexing continues, only slower. Better airflow (a cooling stand, fans in performance mode) brings its speed back.",
     "fileAria": "Progress of {{file}}",
-    "batchAria": "Batch progress"
+    "batchAria": "Batch progress",
+    "stalledShort": "Not responding",
+    "countOf": "{{n}} of {{total}}"
   },
   "galleryPanel": {
     "card": {
@@ -202,8 +188,6 @@
   },
   "resultCard": {
     "previewAria": "Shot preview",
-    "blurry": "blurry",
-    "blurryTooltip": "Out of focus",
     "alreadyRef": "Already a reference",
     "addAsRef": "Add as reference",
     "similarShots": "Similar shots",
@@ -265,19 +249,16 @@
     "scopeAll": "All footage",
     "placeholder": "Describe the shot… (@ to mention a character)",
     "searchByImageAria": "Search by image",
-    "searchByImageTooltip": "Search by image from disk",
-    "searchInRushesAria": "Search my footage",
-    "searchInRushesTooltip": "Search the indexed footage",
-    "faceSearchAria": "Face search",
-    "faceSearchTooltip": "Faces detected in the index + search by photo",
-    "charactersAria": "Characters",
-    "charactersTooltip": "Named character library",
     "searchAria": "Search",
     "searchTooltip": "Search (Enter)",
     "negativePlaceholder": "Exclude… (e.g. no people, no text) — negative query",
     "clearExclusionAria": "Clear exclusion",
     "excludeAria": "Exclude",
-    "excludeTooltip": "Negative query: what you do not want to see"
+    "excludeTooltip": "Negative query: what you do not want to see",
+    "imageFromDisk": "From a file…",
+    "imageFromRushes": "From a shot in your rushes",
+    "peopleAria": "Faces and characters",
+    "peopleTooltip": "Find a named character or a face spotted in your rushes"
   },
   "searchPanel": {
     "dropImage": "Drop an image",
@@ -289,8 +270,7 @@
     "readyToSearch": "Ready to search",
     "indexNotBuilt": "Index not built",
     "readyHint": "Describe a shot, drag in an image, or search by similarity. Refine with a negative query and the relevance threshold.",
-    "emptyHint": "Index some footage first: NetsuRush analyzes the shots with SigLIP 2 and keeps the index on your computer.",
-    "clickIndex": "Click “Index”"
+    "emptyHint": "Index some footage first: NetsuRush analyzes the shots with SigLIP 2 and keeps the index on your computer."
   },
   "shotBrowser": {
     "cutsUnavailable": "Cuts unavailable: {{error}}. Check that the core service and the Python venv are running (restart NetsuRush)."
@@ -411,5 +391,10 @@
     "badgeStart": "Start: {{desc}}",
     "badgeEnd": "End: {{desc}}",
     "badgeAria": "Shot motion"
+  },
+  "concurrency": {
+    "label": "At once",
+    "auto": "Auto",
+    "hint": "How many rushes are processed at once. Auto picks from free video memory, up to 3."
   }
 }

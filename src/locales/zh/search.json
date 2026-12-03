@@ -30,11 +30,10 @@
     "facesShort_one": "{{count}} 张人脸",
     "facesShort_other": "{{count}} 张人脸",
     "notIndexed": "尚未索引",
-    "parallel": "并行",
-    "parallelHint": "同时处理多个素材，数量取决于空闲显存",
     "reindex": "重新索引",
     "reindexHint": "重新找出人脸，包括已经处理过的素材",
-    "indexFaces": "索引人脸"
+    "indexCount_one": "索引人脸（{{count}}）",
+    "indexCount_other": "索引人脸（{{count}}）"
   },
   "indexPicker": {
     "title": "选择要索引的素材",
@@ -54,11 +53,10 @@
     },
     "detail": "细节：",
     "detailHint": "每个镜头分析的画面数量。调高后搜索命中更多，但索引更慢。",
-    "parallel": "并行",
-    "parallelHint": "同时处理多个素材，数量取决于空闲显存",
     "reindex": "重新索引",
     "reindexHint": "即使素材已建好也重建索引，并花更长时间寻找读不出的画面",
-    "index": "索引"
+    "indexCount_one": "建立索引（{{count}}）",
+    "indexCount_other": "建立索引（{{count}}）"
   },
   "faceHubDialog": {
     "title": "人脸",
@@ -66,31 +64,19 @@
     "characters": "角色"
   },
   "indexStatusBar": {
-    "clips_one": "个片段",
-    "clips_other": "个片段",
-    "plansIndexed_one": "个镜头已索引",
-    "plansIndexed_other": "个镜头已索引",
-    "facesCount_one": "张人脸",
-    "facesCount_other": "张人脸",
     "loadingData": "正在加载索引…",
-    "refreshTooltip": "刷新状态",
     "indexRushAria": "索引素材",
     "indexingPlans": "镜头处理中…",
     "index": "索引",
     "indexTooltip": "把素材切成镜头并为搜索做分析",
-    "indexFacesAria": "索引人脸",
     "faces": "人脸",
     "indexingFaces": "人脸处理中…",
-    "indexFacesTooltip": "逐个镜头找出人脸。可与镜头索引同时运行"
+    "indexFacesTooltip": "逐个镜头找出人脸。可与镜头索引同时运行",
+    "summary_one": "{{rushes}} 个素材 · 已索引 {{shots}} 个镜头",
+    "summary_other": "{{rushes}} 个素材 · 已索引 {{shots}} 个镜头"
   },
   "indexProgress": {
-    "kindPlans": "镜头",
     "kindFaces": "人脸",
-    "phaseDetect": "切分",
-    "phaseModel": "加载模型",
-    "phaseEmbed": "索引",
-    "phasePrep": "准备",
-    "stalled": "卡住 · {{phase}}",
     "detecting": "切分镜头",
     "loadingModel": "加载模型",
     "indexing": "索引中",
@@ -100,10 +86,10 @@
     "stop": "停止",
     "passFast": "快速切分",
     "passRefine": "细化",
-    "gpuHot": "GPU 过热 · {{temp}} °C",
-    "gpuHotTooltip": "NVIDIA 驱动正在限制显卡以降温：索引仍在继续，只是变慢。改善散热（散热支架、风扇设为性能模式）即可恢复速度。",
     "fileAria": "{{file}} 的进度",
-    "batchAria": "批次进度"
+    "batchAria": "批次进度",
+    "stalledShort": "无响应",
+    "countOf": "{{n}} / {{total}}"
   },
   "galleryPanel": {
     "card": {
@@ -202,8 +188,6 @@
   },
   "resultCard": {
     "previewAria": "镜头预览",
-    "blurry": "模糊",
-    "blurryTooltip": "不够清晰",
     "alreadyRef": "已是参考图",
     "addAsRef": "添加为参考",
     "similarShots": "相似镜头",
@@ -265,19 +249,16 @@
     "scopeAll": "所有素材",
     "placeholder": "描述镜头…（@ 提及角色）",
     "searchByImageAria": "按图片搜索",
-    "searchByImageTooltip": "用本地图片搜索",
-    "searchInRushesAria": "在我的素材中搜索",
-    "searchInRushesTooltip": "在已索引素材中搜索",
-    "faceSearchAria": "按人脸搜索",
-    "faceSearchTooltip": "索引中检测到的人脸 + 按照片搜索",
-    "charactersAria": "角色",
-    "charactersTooltip": "已命名角色库",
     "searchAria": "搜索",
     "searchTooltip": "搜索（回车）",
     "negativePlaceholder": "排除…（反向条件，如：无人物、无文字）",
     "clearExclusionAria": "清除排除项",
     "excludeAria": "排除",
-    "excludeTooltip": "反向条件：不希望出现的内容"
+    "excludeTooltip": "反向条件：不希望出现的内容",
+    "imageFromDisk": "从文件…",
+    "imageFromRushes": "从你素材中的镜头",
+    "peopleAria": "人脸和角色",
+    "peopleTooltip": "查找已命名的角色或素材中识别到的人脸"
   },
   "searchPanel": {
     "dropImage": "拖入一张图片",
@@ -289,8 +270,7 @@
     "readyToSearch": "可以开始搜索",
     "indexNotBuilt": "索引未建立",
     "readyHint": "描述一个镜头、拖入图片，或按相似度搜索。用反向条件和相关度阈值来收窄结果。",
-    "emptyHint": "先索引素材：NetsuRush 用 SigLIP 2 分析镜头，并把索引保存在本地。",
-    "clickIndex": "点击“索引”"
+    "emptyHint": "先索引素材：NetsuRush 用 SigLIP 2 分析镜头，并把索引保存在本地。"
   },
   "shotBrowser": {
     "cutsUnavailable": "无法使用切分结果：{{error}}。请检查 core 服务和 Python venv 是否运行（重启 NetsuRush）。"
@@ -411,5 +391,10 @@
     "badgeStart": "开头：{{desc}}",
     "badgeEnd": "结尾：{{desc}}",
     "badgeAria": "镜头运动"
+  },
+  "concurrency": {
+    "label": "同时",
+    "auto": "自动",
+    "hint": "同时处理的素材数量。自动会根据空闲显存选择，最多 3 个。"
   }
 }

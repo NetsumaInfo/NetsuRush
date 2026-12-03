@@ -63,6 +63,27 @@ function readMotionFilter(): MotionFilter {
   } catch { return NO_MOTION_FILTER; }
 }
 
+export type IndexConcurrency = "auto" | 1 | 2 | 3;
+export const INDEX_CONCURRENCY_CHOICES: IndexConcurrency[] = ["auto", 1, 2, 3];
+
+function readIndexConcurrency(): IndexConcurrency {
+  try {
+    const raw = localStorage.getItem("nr.search.concurrency");
+    const n = Number(raw);
+    if (n === 1 || n === 2 || n === 3) return n;
+  } catch { /* noop */ }
+  return "auto";
+}
+
+// Never more workers than rushes; "auto" asks the core how many models free VRAM holds (capped at 3).
+async function resolveConcurrency(mode: IndexConcurrency, total: number): Promise<number> {
+  let n = 1;
+  if (mode === "auto") {
+    try { n = Math.round(await nr.indexConcurrency()); } catch { n = 1; }
+  } else n = mode;
+  return Math.max(1, Math.min(3, total, n || 1));
+}
+
 export function searchScopePaths(state: Pick<AppState, "searchScope" | "clips" | "scopePaths">): string[] | undefined {
   if (state.searchScope === "all") return undefined;
   // Portée = rushs des projets sélectionnés (registre core). Tant qu'elle n'est pas résolue (premier
@@ -94,14 +115,14 @@ export interface SearchSlice {
   projectScopeOpen: boolean;                              // panneau latéral de sélection des projets
   selectedProjects: string[];                             // projets inclus dans la portée ([] = projet courant)
   scopePaths: string[];                                   // rushs de la portée, résolus depuis le registre
-  // gpuHot = °C of a GPU the driver throttles for heat while this job runs (it is slow, not stuck).
   // filePct = progress of the CURRENT file (sequential runs): a 26-rush batch gives one file under 4 %
   // of the batch bar, which then looks frozen for minutes while the file is being worked on.
-  indexBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null; filePct?: number } | null;
-  faceBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; gpuHot?: number | null } | null;   // indexation VISAGES (indépendante des plans)
+  indexBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number; filePct?: number } | null;
+  faceBusy: { file: string; pct: number; done: number; total: number; phase: string; ts: number } | null;   // indexation VISAGES (indépendante des plans)
   indexCancel: boolean;           // demande d'arrêt : la boucle d'indexation (plans) s'arrête au clip suivant
   faceCancel: boolean;            // idem pour l'indexation des visages (annulation indépendante)
-  indexParallel: boolean;         // mode parallèle (opt-in) : indexe N clips en même temps selon la VRAM libre
+  // Rushes indexed at the same time: "auto" lets the core pick from free VRAM (max 3), a number forces it.
+  indexConcurrency: IndexConcurrency;
 
   // Contrôles de recherche avancée (Tier A/B).
   scoreThreshold: number;         // 0..1 : filtre d'AFFICHAGE (slider) — ne réinterroge pas le backend
@@ -152,7 +173,7 @@ export interface SearchSlice {
   runDedup: (scope?: { filePath?: string }) => Promise<void>;
   runCluster: (scope?: { filePath?: string }) => Promise<void>;
   indexClips: (paths: string[], force?: boolean, frames?: SamplingFrames) => Promise<void>;
-  setIndexParallel: (b: boolean) => void;
+  setIndexConcurrency: (c: IndexConcurrency) => void;
   cancelIndexing: () => void;   // stoppe l'indexation des plans en cours (au prochain clip)
   cancelFaceIndexing: () => void;   // stoppe l'indexation des visages en cours
   openFacePicker: () => void;
@@ -320,10 +341,10 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
     faceBusy: null,
     indexCancel: false,
     faceCancel: false,
-    indexParallel: (() => { try { return localStorage.getItem("nr.search.parallel") === "1"; } catch { return false; } })(),
-    setIndexParallel: (indexParallel) => {
-      try { localStorage.setItem("nr.search.parallel", indexParallel ? "1" : "0"); } catch { /* noop */ }
-      set({ indexParallel });
+    indexConcurrency: readIndexConcurrency(),
+    setIndexConcurrency: (indexConcurrency) => {
+      try { localStorage.setItem("nr.search.concurrency", String(indexConcurrency)); } catch { /* noop */ }
+      set({ indexConcurrency });
     },
     scoreThreshold: 0,
     negativeQuery: "",
@@ -529,11 +550,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       // plan que l'index texte (filtre @perso fiable, cf. cmd_face_index cut_model côté python).
       const cutModel = get().searchCutModel;
 
-      // Concurrence : 1 (séquentiel) ou N selon la VRAM libre si le mode parallèle est coché.
-      let conc = 1;
-      if (get().indexParallel) {
-        try { conc = Math.max(1, Math.round(await nr.indexConcurrency())); } catch { conc = 1; }
-      }
+      const conc = await resolveConcurrency(get().indexConcurrency, total);
 
       // Progression GLOBALE du lot (monotone) : le core envoie un pct DANS le clip courant → on le
       // combine avec les clips déjà faits, sinon la barre affiche 0→95 puis retour à 0 à chaque
@@ -545,7 +562,6 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
             if (p.kind !== "face") return;
             const b = get().faceBusy;
             if (!b) return;
-            if (p.gpuHot !== undefined && (b.gpuHot ?? null) !== p.gpuHot) set({ faceBusy: { ...b, gpuHot: p.gpuHot } });
             if (p.phase) scheduleFaceProg({ pct: null, phase: p.phase });
             track.to(batchProgress(b.done, b.total, p.pct), batchCeiling(b.done, b.total));
           })
@@ -638,11 +654,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       const cutModel = pass.model;
       const named = (file: string) => (pass.label ? `${pass.label} · ${file}` : file);
 
-      // Concurrence : 1 (séquentiel) ou N selon la VRAM libre si le mode parallèle est coché.
-      let conc = 1;
-      if (get().indexParallel) {
-        try { conc = Math.max(1, Math.round(await nr.indexConcurrency())); } catch { conc = 1; }
-      }
+      const conc = await resolveConcurrency(get().indexConcurrency, total);
 
       if (conc <= 1) {
         // Séquentiel : le core rend un pct DANS le clip courant (0..95) — l'afficher tel quel
@@ -659,7 +671,6 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
           if (p.kind === "face" || p.kind === "label") return;
           const b = get().indexBusy;
           if (!b) return;
-          if (p.gpuHot !== undefined && (b.gpuHot ?? null) !== p.gpuHot) set({ indexBusy: { ...b, gpuHot: p.gpuHot } });
           if (p.phase) scheduleProg({ pct: null, phase: p.phase });
           track.to(batchProgress(b.done, b.total, p.pct), batchCeiling(b.done, b.total));
           if (p.pct != null) fileTrack.to(Math.min(99, (p.pct / 95) * 100));
@@ -703,8 +714,6 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
         bump();
         const offLive = nr.onSearchProgress((p) => {
           if (p.kind === "face" || p.kind === "label") return;
-          const hb = get().indexBusy;
-          if (hb && p.gpuHot !== undefined && (hb.gpuHot ?? null) !== p.gpuHot) set({ indexBusy: { ...hb, gpuHot: p.gpuHot } });
           if (!p.file || p.pct == null) return;
           if (!live.has(p.file)) return;
           live.set(p.file, Math.max(live.get(p.file) ?? 0, p.pct));

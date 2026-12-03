@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { useShallow } from "zustand/react/shallow";
-import { nr, type FaceStatus } from "@/lib/bridge";
+import { nr } from "@/lib/bridge";
 import { useApp } from "@/store";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ReferencePicker } from "@/components/search/ReferencePicker";
@@ -37,7 +37,7 @@ export function SearchPanel() {
     refs, addImageRefs, removeRef, clearRefs, indexFaces, openFaceHub,
     characters,
     searchScope, loadClips, clipsLoading, clipsRevalidating, activeHost,
-    scopePaths, selectedProjects, projectScope, projectScopeOpen, loadProjectScope, setProjectScopeOpen, clips,
+    selectedProjects, projectScope, projectScopeOpen, loadProjectScope, setProjectScopeOpen, clips,
   } = useApp(useShallow((s) => ({
     searchHits: s.searchHits, searching: s.searching, searchError: s.searchError, searchNotice: s.searchNotice, searchQuery: s.searchQuery,
     searchStatusInfo: s.searchStatusInfo, indexBusy: s.indexBusy, indexCancel: s.indexCancel, faceBusy: s.faceBusy, faceCancel: s.faceCancel,
@@ -48,7 +48,7 @@ export function SearchPanel() {
     characters: s.characters,
     searchScope: s.searchScope, loadClips: s.loadClips,
     clipsLoading: s.clipsLoading, clipsRevalidating: s.clipsRevalidating, activeHost: s.activeHost,
-    scopePaths: s.scopePaths, selectedProjects: s.selectedProjects, projectScope: s.projectScope,
+    selectedProjects: s.selectedProjects, projectScope: s.projectScope,
     projectScopeOpen: s.projectScopeOpen, loadProjectScope: s.loadProjectScope,
     setProjectScopeOpen: s.setProjectScopeOpen, clips: s.clips,
   })));
@@ -57,7 +57,6 @@ export function SearchPanel() {
   const [faceIdxPicker, setFaceIdxPicker] = useState(false);   // sélecteur de rush pour l'indexation des visages
   const [dragOver, setDragOver] = useState(false);       // image externe en cours de drop
   const [refPicker, setRefPicker] = useState(false);     // picker de référence (médias / découpes)
-  const [faceStat, setFaceStat] = useState<FaceStatus | null>(null);   // visages indexés (compteur)
   const [searchWarming, setSearchWarming] = useState(false);
   const [projectScopeReady, setProjectScopeReady] = useState(false);
   const [excludeOpen, setExcludeOpen] = useState(false);   // ligne d'exclusion dépliée à la demande
@@ -65,20 +64,11 @@ export function SearchPanel() {
   const dragDepth = useRef(0);
   const dragWatchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Compteur de visages : même portée que le reste (sinon il annonçait les visages de TOUS les projets).
-  // Clé STABLE de la portée : `scopePaths` est un tableau neuf à chaque rendu du store, le prendre
-  // en dépendance relancerait la lecture en boucle.
-  const faceScopeKey = searchScope === "all" ? "" : scopePaths.join("|");
-  const refreshFaceStatus = useCallback(() => {
-    const filePaths = faceScopeKey ? faceScopeKey.split("|") : undefined;
-    nr.faceStatus({ filePaths }).then(setFaceStat).catch(() => {});
-  }, [faceScopeKey]);
   // Une exclusion déjà saisie (recherche rejouée, retour sur l'onglet) doit rester visible.
   useEffect(() => { if (negativeQuery) setExcludeOpen(true); }, [negativeQuery]);
 
   const refreshCharacters = useApp((s) => s.refreshCharacters);
   useEffect(() => { refreshSearchStatus(); refreshCharacters(); }, [refreshSearchStatus, refreshCharacters]);
-  useEffect(() => { refreshFaceStatus(); }, [refreshFaceStatus]);
   // Le registre projet → rushs se lit au montage : la portée par défaut (projet actuel) doit être
   // résolue AVANT la première recherche, même si l'utilisateur n'ouvre jamais le panneau.
   // Relu APRÈS le Media Pool : c'est cette lecture qui enregistre le projet courant côté core, donc
@@ -115,7 +105,6 @@ export function SearchPanel() {
   async function onIndexFacesSelection(paths: string[], force: boolean) {
     try {
       if (paths.length) await indexFaces(paths, force);
-      refreshFaceStatus();
     } catch (e) { ipcErr(e); }
   }
 
@@ -234,7 +223,7 @@ export function SearchPanel() {
           posQuery={posQuery} setPosQuery={setPosQuery}
           searching={searching} canSearch={canSearch && !projectScopeLoading}
           onSearch={() => runSearch()} onImage={onImage}
-          onRefPicker={() => setRefPicker(true)} onFace={() => openFaceHub("gallery")}
+          onRefPicker={() => setRefPicker(true)}
           onCharacters={() => openFaceHub("roster")}
           roster={roster}
           negativeOpen={excludeOpen} onToggleNegative={() => setExcludeOpen((v) => !v)}
@@ -261,10 +250,9 @@ export function SearchPanel() {
       <IndexStatusBar
         loading={searchStatusInfo === null}
         warming={searchWarming}
-        indexed={indexed} frames={frames} faces={faceStat?.faces ?? 0}
+        indexed={indexed} frames={frames}
         indexing={indexing} facing={facing}
         pickerOpen={pickerOpen} faceIdxPickerOpen={faceIdxPicker}
-        onRefresh={() => { void loadProjectScope(); refreshSearchStatus(); refreshFaceStatus(); }}
         onOpenPicker={() => setPickerOpen((v) => !v)}
         onIndexFaces={() => setFaceIdxPicker((v) => !v)}
       />
@@ -285,7 +273,7 @@ export function SearchPanel() {
         onIndex={onIndexFacesSelection}
       />
 
-      {indexBusy && <IndexProgress busy={indexBusy} onCancel={cancelIndexing} canceling={indexCancel} kindLabel={t("indexProgress.kindPlans")} />}
+      {indexBusy && <IndexProgress busy={indexBusy} onCancel={cancelIndexing} canceling={indexCancel} />}
       {faceBusy && <IndexProgress busy={faceBusy} onCancel={cancelFaceIndexing} canceling={faceCancel} kindLabel={t("indexProgress.kindFaces")} />}
 
       <ProjectScopeSheet />
@@ -329,7 +317,11 @@ export function SearchPanel() {
               ? t("searchPanel.readyHint")
               : t("searchPanel.emptyHint")}
           </p>
-          {indexed === 0 && <Badge>{t("searchPanel.clickIndex")}</Badge>}
+          {indexed === 0 && (
+            <Button size="sm" onClick={() => setPickerOpen(true)}>
+              <NetsuIcon name="search-index" className="size-3.5" /> {t("indexStatusBar.indexRushAria")}
+            </Button>
+          )}
         </Card>
       ) : null}
 

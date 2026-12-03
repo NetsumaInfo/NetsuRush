@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NetsuIcon } from "@/components/ui/netsu-icon";
-import { useShallow } from "zustand/react/shallow";
 import { nr, type Clip } from "@/lib/bridge";
 import { useApp } from "@/store";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Toggle } from "@/components/ui/toggle";
-import { cn } from "@/lib/utils";
-import { isMedia } from "@/components/search/searchHelpers";
-import { binLabel } from "@/components/rushes/libraryShared";
+import { scopedMedia, useScopeKey, PickRow, PickHeader, ConcurrencyControl } from "@/components/search/RushPickList";
 
 type FaceInfo = { faces: number; mtime: number };
 type Props = {
@@ -24,9 +19,8 @@ type Props = {
 // clips déjà indexés (visages) vs à faire ; auto-sélectionne ce qui manque.
 export function FaceIndexPicker({ open, onClose, onIndex }: Props) {
   const { t } = useTranslation(["search", "common"]);
-  const { loadClips, localClips, indexParallel, setIndexParallel } = useApp(
-    useShallow((s) => ({ loadClips: s.loadClips, localClips: s.localClips, indexParallel: s.indexParallel, setIndexParallel: s.setIndexParallel })),
-  );
+  const loadClips = useApp((s) => s.loadClips);
+  const scopeKey = useScopeKey();
   const [clips, setClips] = useState<Clip[] | null>(null);
   const [pick, setPick] = useState<Set<string>>(new Set());
   const [faceMap, setFaceMap] = useState<Record<string, FaceInfo>>({});
@@ -36,7 +30,7 @@ export function FaceIndexPicker({ open, onClose, onIndex }: Props) {
     let cancelled = false;
     (async () => {
       if (useApp.getState().clips.length === 0) await loadClips();
-      const media = [...useApp.getState().clips, ...localClips].filter((c) => isMedia(c.path));
+      const media = scopedMedia();
       const r = await nr.faceIndexed();
       if (cancelled) return;
       setFaceMap(r.indexed || {});
@@ -45,7 +39,7 @@ export function FaceIndexPicker({ open, onClose, onIndex }: Props) {
       setClips(media);
     })();
     return () => { cancelled = true; };
-  }, [open, loadClips, localClips]);
+  }, [open, loadClips, scopeKey]);
 
   if (!clips) return null;
 
@@ -59,67 +53,42 @@ export function FaceIndexPicker({ open, onClose, onIndex }: Props) {
 
   return (
     <Card className="block overflow-hidden p-0">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs">
-        <NetsuIcon name="face" className="size-3.5 text-primary" />
-        <span className="font-medium">{t("faceIndexPicker.title")}</span>
-        <div className="flex-1" />
-        <div className="flex items-center gap-1">
-          <Button type="button" variant="outline" size="xs" disabled={!nTodo} onClick={() => setPick(new Set(clips.flatMap((c) => done(c) ? [] : [c.path])))}>{t("faceIndexPicker.todo")}{nTodo ? ` (${nTodo})` : ""}</Button>
-          <Button type="button" variant="outline" size="xs" onClick={() => setPick(new Set(clips.map((c) => c.path)))}>{t("faceIndexPicker.all")}</Button>
-          <Button type="button" variant="outline" size="xs" onClick={() => setPick(new Set())}>{t("faceIndexPicker.deselect")}</Button>
-        </div>
-      </div>
+      <PickHeader
+        title={t("faceIndexPicker.title")} nTodo={nTodo}
+        onTodo={() => setPick(new Set(clips.flatMap((c) => done(c) ? [] : [c.path])))}
+        onAll={() => setPick(new Set(clips.map((c) => c.path)))}
+        onNone={() => setPick(new Set())}
+      />
       {clips.length === 0 ? (
         <div className="p-6 text-center text-xs text-muted-foreground">{t("faceIndexPicker.empty")}</div>
       ) : (
-        <div className="max-h-72 overflow-auto p-1.5">
+        <div className="max-h-80 overflow-auto p-1.5">
           {clips.map((c) => {
-            const on = pick.has(c.path);
             const info = faceMap[c.path];
             return (
-              <Button variant="ghost"
-                key={c.path}
-                type="button"
-                onClick={() => setPick((s) => { const n = new Set(s); n.has(c.path) ? n.delete(c.path) : n.add(c.path); return n; })}
-                className={cn("h-auto justify-start whitespace-normal text-left font-normal border-0 p-0 gap-0 rounded-none hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  on ? "bg-accent" : "hover:bg-accent/50", info && !on && "opacity-50")}
-              >
-                <span className={cn("flex size-4 shrink-0 items-center justify-center rounded border",
-                  on ? "border-primary bg-primary text-white" : "border-border")}>
-                  {on && <NetsuIcon name="check" className="size-3" />}
-                </span>
-                <Tooltip>
-                  <TooltipTrigger render={<span className={cn("size-1.5 shrink-0 rounded-full", info ? "bg-[var(--color-ok)]" : "bg-muted-foreground/40")} />} />
-                  <TooltipContent>{info ? t("faceIndexPicker.facesIndexed", { count: info.faces }) : t("faceIndexPicker.notIndexed")}</TooltipContent>
-                </Tooltip>
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                {info && <span className="shrink-0 text-[11px] font-medium text-[var(--color-ok)]">{t("faceIndexPicker.facesShort", { count: info.faces })}</span>}
-                {c.bin && <span className="shrink-0 text-[11px] text-muted-foreground">{binLabel(c.bin)}</span>}
-              </Button>
+              <PickRow
+                key={c.path} clip={c} checked={pick.has(c.path)} dim={!!info}
+                onToggle={() => setPick((s) => { const n = new Set(s); n.has(c.path) ? n.delete(c.path) : n.add(c.path); return n; })}
+                status={<span className="w-28 shrink-0 text-right text-[11px] text-muted-foreground">
+                  {info ? t("faceIndexPicker.facesShort", { count: info.faces }) : t("faceIndexPicker.notIndexed")}
+                </span>}
+              />
             );
           })}
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-        <Tooltip>
-          <TooltipTrigger render={
-            <Toggle size="sm" variant="outline" pressed={indexParallel} onPressedChange={setIndexParallel}
-              className="px-2.5 text-xs text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary" />
-          }>
-            <NetsuIcon name="layers" className="size-3.5" /> {t("faceIndexPicker.parallel")}
-          </TooltipTrigger>
-          <TooltipContent>{t("faceIndexPicker.parallelHint")}</TooltipContent>
-        </Tooltip>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}><NetsuIcon name="close" className="size-3.5" /> {t("common:action.cancel")}</Button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-3 py-2">
+        <ConcurrencyControl />
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button variant="ghost" size="sm" onClick={onClose}>{t("common:action.cancel")}</Button>
           <Tooltip>
-            <TooltipTrigger render={<Button variant="outline" size="sm" disabled={pick.size === 0} onClick={() => confirm(true)} />}>
-              <NetsuIcon name="zap" className="size-3.5" /> {t("faceIndexPicker.reindex")} ({pick.size})
+            <TooltipTrigger render={<Button variant="ghost" size="sm" disabled={pick.size === 0} onClick={() => confirm(true)} />}>
+              {t("faceIndexPicker.reindex")}
             </TooltipTrigger>
-            <TooltipContent>{t("faceIndexPicker.reindexHint")}</TooltipContent>
+            <TooltipContent className="max-w-64">{t("faceIndexPicker.reindexHint")}</TooltipContent>
           </Tooltip>
           <Button size="sm" disabled={pick.size === 0} onClick={() => confirm(false)}>
-            <NetsuIcon name="search-face" className="size-3.5" /> {t("faceIndexPicker.indexFaces")} ({pick.size})
+            {t("faceIndexPicker.indexCount", { count: pick.size })}
           </Button>
         </div>
       </div>
