@@ -117,10 +117,62 @@ test("external settings persist and reject unknown modes", () => {
   const { createExternalAccess } = require("../core/agent/mcp/external.js");
   const dataDir = tmp("settings");
   const a = createExternalAccess({ dataDir });
-  assert.deepEqual(a.get(), { enabled: true, mode: "ask", maxSubagents: 8 });
-  a.set({ enabled: false, mode: "auto" });
-  a.set({ mode: "bogus" });
-  assert.deepEqual(createExternalAccess({ dataDir }).get(), { enabled: false, mode: "auto", maxSubagents: 8 });
+  assert.deepEqual(a.get(), { enabled: true, mode: "ask", maxSubagents: 8, detail: "compact", exposure: "classic" });
+  a.set({ enabled: false, mode: "auto", detail: "full" });
+  a.set({ mode: "bogus", detail: "bogus", exposure: "bogus" });
+  assert.deepEqual(createExternalAccess({ dataDir }).get(), { enabled: false, mode: "auto", maxSubagents: 8, detail: "full", exposure: "classic" });
+});
+
+test("the exposure setting rewrites connected clients only, in JSON and TOML", () => {
+  // Every client path is redirected: this writes client configs and must never reach the real ones.
+  const home = tmp("exposure");
+  const redirected = {
+    USERPROFILE: home, HOME: home, APPDATA: path.join(home, "AppData"),
+    XDG_CONFIG_HOME: path.join(home, "xdg"), CODEX_HOME: path.join(home, "codex"),
+  };
+  const saved = Object.fromEntries(Object.keys(redirected).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, redirected);
+  try {
+    const { createExternalAccess } = require("../core/agent/mcp/external.js");
+    const access = createExternalAccess({ dataDir: tmp("exposure-data"), stdioScript: "stdio.js" });
+    for (const c of access.clients()) assert.ok(c.configPath.startsWith(home), c.configPath);
+
+    const claude = path.join(home, ".claude.json");
+    const codex = path.join(home, "codex", "config.toml");
+    const scout = path.join(home, ".claude", "agents", "netsu-scout.md");
+    fs.mkdirSync(path.dirname(codex), { recursive: true });
+    fs.writeFileSync(claude, JSON.stringify({ mcpServers: { keep: { command: "k" } } }));
+    fs.writeFileSync(codex, '[mcp_servers.keep]\ncommand = "k"\n');
+    assert.equal(access.install("claude-code").ok, true);
+    assert.equal(access.install("codex").ok, true);
+    const servers = () => JSON.parse(fs.readFileSync(claude, "utf8")).mcpServers;
+    const tables = () => [...fs.readFileSync(codex, "utf8").matchAll(/^\[mcp_servers\.(.+)\]$/gm)].map((m) => m[1]);
+    assert.deepEqual(Object.keys(servers()), ["keep", "netsurush"]);
+    assert.equal(servers().netsurush.env.NR_MCP_MODE, undefined);
+
+    access.set({ exposure: "both" });
+    assert.deepEqual(access.syncClients(), []);
+    assert.deepEqual(Object.keys(servers()), ["keep", "netsurush", "netsurush-code"]);
+    assert.equal(servers()["netsurush-code"].env.NR_MCP_MODE, "code");
+    assert.equal(servers()["netsurush-code"].env.NR_SURFACE, "external");
+    assert.deepEqual(tables(), ["keep", "netsurush", "netsurush-code"]);
+    assert.ok(fs.existsSync(scout));
+
+    access.set({ exposure: "code" });
+    assert.deepEqual(access.syncClients(), []);
+    assert.deepEqual(Object.keys(servers()), ["keep", "netsurush-code"]);
+    assert.deepEqual(tables(), ["keep", "netsurush-code"]);
+    assert.equal(fs.existsSync(scout), false, "the scout needs the classic tools");
+    assert.equal(access.clients().find((c) => c.id === "codex").installed, true);
+    assert.equal(fs.existsSync(path.join(home, ".cursor")), false, "a client never connected is left alone");
+    assert.deepEqual(Object.keys(JSON.parse(access.snippet().json).mcpServers), ["netsurush-code"]);
+
+    fs.writeFileSync(claude, "{ broken");
+    access.uninstall("codex");
+    assert.deepEqual(tables(), ["keep"]);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
 });
 
 test("a long job answers inline when quick and hands back a job id otherwise", async () => {

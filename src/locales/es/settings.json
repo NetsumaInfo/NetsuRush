@@ -753,6 +753,19 @@
     "on": "Activado",
     "off": "Desactivado",
     "modeLabel": "Permisos",
+    "exposureLabel": "Modo de conexión",
+    "exposureHint": "Herramientas: una herramienta por área, apto para todos los modelos. Código: el agente escribe pequeños scripts aislados que encadenan acciones y solo devuelven el resultado útil. Gasta muchos menos tokens en el trabajo masivo, pero necesita un buen modelo. Ambos: dos servidores, y el agente elige. Los permisos son los mismos en todos los casos. Las aplicaciones ya conectadas se actualizan; reinícialas después.",
+    "exposure": {
+      "classic": "Herramientas",
+      "code": "Código",
+      "both": "Ambos"
+    },
+    "detailLabel": "Descripciones de las herramientas",
+    "detailHint": "Compactas: el agente externo recibe el nombre y la función de cada herramienta (unos 12.000 tokens en lugar de 23.000) y pide los parámetros de una acción cuando los necesita. Completas: todo se envía de una vez. El cambio se aplica la próxima vez que el cliente inicie el servidor MCP.",
+    "detail": {
+      "compact": "Compactas",
+      "full": "Completas"
+    },
     "maxSubagents": "Subagentes en paralelo",
     "maxSubagentsHint": "Cuántos agentes de IA pequeños funcionan a la vez para revisar tus rushes (hasta 64). Los demás esperan su turno. Usan la aplicación instalada (Claude Code o Codex) con su modelo más barato y consumen tu suscripción.",
     "modeHint": "Solo lectura: el agente consulta pero no modifica nada. Preguntar: cualquier acción destructiva espera tu confirmación. Permitir todo: sin confirmación, el agente actúa solo.",

@@ -32,6 +32,12 @@ The `ffmpeg`/`ffprobe` command-line binaries used by the core are a **separate**
 
 Before publishing an installer or an image containing a new dependency: check its licence, keep its copyright notice, and add its text to the third-party licence artefacts if needed. Never present a third-party component as covered by NetsuRush's AGPL.
 
+## QuickJS (MCP code mode)
+
+The installer embeds **QuickJS** compiled to WebAssembly and its JavaScript bindings (`quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync`, `@jitl/quickjs-ffi-types`). All are **MIT**. Each package is copied whole, so its `LICENSE` file ships next to it in `resources/core/node_modules`.
+
+The code around it (`core/agent/mcp/code/`, `mcp/format.js`, `tools/compact.js`) comes from NetsuGate, which is by the same author and under **MIT** there. The copies in this repository are under its AGPL-3.0-only.
+
 ## Rules that keep the project redistributable
 
 - **Never copy GPL or AGPL code into the tree**, not even translated into another language: it would make the whole app a derivative work of it. Studying a GPL project's UX or approach and reimplementing it is fine; copying its source is not.

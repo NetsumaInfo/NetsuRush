@@ -753,6 +753,19 @@
     "on": "An",
     "off": "Aus",
     "modeLabel": "Berechtigungen",
+    "exposureLabel": "Verbindungsmodus",
+    "exposureHint": "Werkzeuge: ein Werkzeug pro Bereich, für alle Modelle geeignet. Code: Der Agent schreibt kleine isolierte Skripte, die Aktionen verketten und nur das nützliche Ergebnis zurückgeben. Braucht bei Massenarbeit deutlich weniger Tokens, setzt aber ein gutes Modell voraus. Beides: zwei Server, der Agent wählt. Die Berechtigungen sind überall gleich. Bereits verbundene Apps werden aktualisiert; starte sie danach neu.",
+    "exposure": {
+      "classic": "Werkzeuge",
+      "code": "Code",
+      "both": "Beides"
+    },
+    "detailLabel": "Werkzeugbeschreibungen",
+    "detailHint": "Kompakt: Der externe Agent erhält Name und Zweck jedes Werkzeugs (etwa 12.000 statt 23.000 Tokens) und fragt die Parameter einer Aktion ab, wenn er sie braucht. Vollständig: Alles wird auf einmal gesendet. Die Änderung gilt, sobald der Client den MCP-Server das nächste Mal startet.",
+    "detail": {
+      "compact": "Kompakt",
+      "full": "Vollständig"
+    },
     "maxSubagents": "Parallele Unteragenten",
     "maxSubagentsHint": "Wie viele kleine KI-Agenten gleichzeitig deine Rushes durchsuchen (bis zu 64). Die übrigen warten. Sie nutzen die installierte App (Claude Code oder Codex) mit ihrem günstigsten Modell und verbrauchen dein Abo.",
     "modeHint": "Nur Lesen: Der Agent kann nachsehen, aber nichts ändern. Nachfragen: Jede zerstörerische Aktion wartet auf deine Bestätigung. Alles erlauben: keine Bestätigung, der Agent handelt allein.",

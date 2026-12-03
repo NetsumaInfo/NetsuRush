@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
 import { toast } from "@/components/ui/toast";
-import { nr, type McpPermissionMode } from "@/lib/bridge";
+import { nr, type McpExposure, type McpPermissionMode, type McpToolDetail } from "@/lib/bridge";
 import { errorText } from "@/lib/errorText";
 import { CompactSelect, SectionTitle, SettingRow, type Choice } from "./rows";
 import { McpClientRow } from "./mcp/McpClientRow";
@@ -15,6 +15,8 @@ import { McpRecentActivity } from "./mcp/McpRecentActivity";
 import { useExternalAgents } from "./mcp/useExternalAgents";
 
 const MODES: McpPermissionMode[] = ["read-only", "ask", "auto"];
+const EXPOSURES: McpExposure[] = ["classic", "code", "both"];
+const DETAILS: McpToolDetail[] = ["compact", "full"];
 const MAX_SUBAGENTS = 64;
 
 async function copySnippet(copiedMessage: string) {
@@ -35,6 +37,8 @@ export function ExternalAgentsSettings() {
   if (!state) return <SectionTitle title={t("mcp.title")} info={t("mcp.subtitle")} />;
 
   const modeChoices: Choice<McpPermissionMode>[] = MODES.map((value) => ({ value, label: t(`mcp.mode.${value}`) }));
+  const exposureChoices: Choice<McpExposure>[] = EXPOSURES.map((value) => ({ value, label: t(`mcp.exposure.${value}`) }));
+  const detailChoices: Choice<McpToolDetail>[] = DETAILS.map((value) => ({ value, label: t(`mcp.detail.${value}`) }));
 
   return (
     <section className="flex flex-col gap-7">
@@ -48,6 +52,12 @@ export function ExternalAgentsSettings() {
         </SettingRow>
         <SettingRow label={t("mcp.modeLabel")} hint={t("mcp.modeHint")}>
           <CompactSelect value={state.mode} choices={modeChoices} onChange={(mode) => void patch({ mode })} disabled={!state.enabled} />
+        </SettingRow>
+        <SettingRow label={t("mcp.exposureLabel")} hint={t("mcp.exposureHint")}>
+          <CompactSelect value={state.exposure} choices={exposureChoices} onChange={(exposure) => void patch({ exposure })} disabled={!state.enabled} />
+        </SettingRow>
+        <SettingRow label={t("mcp.detailLabel")} hint={t("mcp.detailHint")}>
+          <CompactSelect value={state.detail} choices={detailChoices} onChange={(detail) => void patch({ detail })} disabled={!state.enabled || state.exposure === "code"} />
         </SettingRow>
         <SettingRow label={t("mcp.maxSubagents")} hint={t("mcp.maxSubagentsHint")}>
           <Input

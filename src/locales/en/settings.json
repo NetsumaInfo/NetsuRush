@@ -753,6 +753,19 @@
     "on": "On",
     "off": "Off",
     "modeLabel": "Permissions",
+    "exposureLabel": "Connection mode",
+    "exposureHint": "Tools: one tool per area, suits every model. Code: the agent writes small isolated scripts that chain actions and return only the useful result. Uses far fewer tokens for bulk work, but needs a capable model. Both: two servers, and the agent chooses. Permissions are the same everywhere. Apps already connected are updated; restart them afterwards.",
+    "exposure": {
+      "classic": "Tools",
+      "code": "Code",
+      "both": "Both"
+    },
+    "detailLabel": "Tool descriptions",
+    "detailHint": "Compact: the external agent gets each tool's name and purpose (about 12,000 tokens instead of 23,000) and asks for an action's parameters when it needs them. Full: everything is sent at once. The change applies the next time the client starts the MCP server.",
+    "detail": {
+      "compact": "Compact",
+      "full": "Full"
+    },
     "maxSubagents": "Parallel sub-agents",
     "maxSubagentsHint": "How many small AI agents run at once to go through your rushes (up to 64). The rest wait their turn. They use the app you have installed (Claude Code or Codex) with its cheapest model, and draw on your subscription.",
     "modeHint": "Read-only: the agent can look but never change anything. Ask: any destructive action waits for your confirmation. Allow all: no confirmation, the agent acts on its own.",

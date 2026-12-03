@@ -753,6 +753,19 @@
     "on": "Activé",
     "off": "Désactivé",
     "modeLabel": "Permissions",
+    "exposureLabel": "Mode de connexion",
+    "exposureHint": "Outils : un outil par domaine, adapté à tous les modèles. Code : l'agent écrit de petits scripts isolés qui enchaînent les actions et ne lui renvoient que le résultat utile. Très économe en tokens pour le travail en masse, mais demande un bon modèle. Les deux : deux serveurs, et l'agent choisit. Les permissions sont les mêmes partout. Les applications déjà connectées sont mises à jour ; redémarre-les ensuite.",
+    "exposure": {
+      "classic": "Outils",
+      "code": "Code",
+      "both": "Les deux"
+    },
+    "detailLabel": "Descriptions des outils",
+    "detailHint": "Compactes : l'agent externe reçoit le nom et le rôle de chaque outil (environ 12 000 tokens au lieu de 23 000) et demande les paramètres d'une action quand il en a besoin. Complètes : tout est envoyé d'un coup. Le changement s'applique au prochain démarrage du serveur MCP dans le client.",
+    "detail": {
+      "compact": "Compactes",
+      "full": "Complètes"
+    },
     "maxSubagents": "Sous-agents en parallèle",
     "maxSubagentsHint": "Combien de petits agents IA tournent en même temps pour fouiller les rushs (jusqu'à 64). Les suivants attendent leur tour. Ils utilisent l'application installée (Claude Code ou Codex) avec son modèle le moins cher, et consomment ton abonnement.",
     "modeHint": "Lecture seule : l'agent consulte, ne modifie rien. Demander : toute action destructive attend ta confirmation. Tout autoriser : aucune confirmation, l'agent agit seul.",
