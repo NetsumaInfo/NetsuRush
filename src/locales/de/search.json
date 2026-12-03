@@ -362,35 +362,7 @@
       "static": "Statisch"
     },
     "skipEdges": "Vor- und Abspann ignorieren (je 2:30 am Anfang und Ende)",
-    "reset": "Filter zurücksetzen",
-    "dir": {
-      "right": "nach rechts",
-      "down-right": "nach rechts unten",
-      "down": "nach unten",
-      "down-left": "nach links unten",
-      "left": "nach links",
-      "up-left": "nach links oben",
-      "up": "nach oben",
-      "up-right": "nach rechts oben"
-    },
-    "describe": {
-      "subjectMoving": "Motiv {{dir}}",
-      "subjectStill": "Motiv unbewegt",
-      "subjectUnclear": "Motiv unklar",
-      "cameraPan": "Schwenk {{dir}}",
-      "zoomIn": "Hineinzoomen",
-      "zoomOut": "Herauszoomen",
-      "cameraStatic": "statische Kamera",
-      "cameraUnclear": "Kamera unklar",
-      "speed": {
-        "slow": "langsam",
-        "medium": "mittel",
-        "fast": "schnell"
-      }
-    },
-    "badgeStart": "Anfang: {{desc}}",
-    "badgeEnd": "Ende: {{desc}}",
-    "badgeAria": "Bewegung der Einstellung"
+    "reset": "Filter zurücksetzen"
   },
   "concurrency": {
     "label": "Gleichzeitig",

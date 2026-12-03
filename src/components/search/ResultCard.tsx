@@ -5,7 +5,6 @@ import { Film, Play, ScanSearch, Plus, UserCheck, ArrowRightFromLine } from "luc
 import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { SendToTimelineIcon } from "@/components/common/SendToTimelineIcon";
 import { type SearchHit } from "@/lib/bridge";
-import { MotionBadge } from "@/components/search/MotionBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCardMedia } from "@/lib/useCardMedia";
 import { IS_REMOTE } from "@/lib/remote";
@@ -124,7 +123,6 @@ function ResultCardImpl({
           <span className="nr-chip rounded-md px-1.5 py-0.5 text-[11px] font-medium text-white">
             {tc(hit.start_sec)}
           </span>
-          {hit.motion && <MotionBadge motion={hit.motion} interactive={chrome} />}
         </div>
         {hit.char && (
           <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-white"

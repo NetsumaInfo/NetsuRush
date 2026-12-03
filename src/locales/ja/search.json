@@ -362,35 +362,7 @@
       "static": "固定"
     },
     "skipEdges": "OP・EDを除外（冒頭と末尾の2分30秒）",
-    "reset": "フィルターをリセット",
-    "dir": {
-      "right": "右",
-      "down-right": "右下",
-      "down": "下",
-      "down-left": "左下",
-      "left": "左",
-      "up-left": "左上",
-      "up": "上",
-      "up-right": "右上"
-    },
-    "describe": {
-      "subjectMoving": "被写体が{{dir}}へ",
-      "subjectStill": "被写体は静止",
-      "subjectUnclear": "被写体は不明",
-      "cameraPan": "カメラが{{dir}}へパン",
-      "zoomIn": "ズームイン",
-      "zoomOut": "ズームアウト",
-      "cameraStatic": "カメラ固定",
-      "cameraUnclear": "カメラは不明",
-      "speed": {
-        "slow": "遅い",
-        "medium": "中程度",
-        "fast": "速い"
-      }
-    },
-    "badgeStart": "冒頭：{{desc}}",
-    "badgeEnd": "末尾：{{desc}}",
-    "badgeAria": "カットの動き"
+    "reset": "フィルターをリセット"
   },
   "concurrency": {
     "label": "同時",

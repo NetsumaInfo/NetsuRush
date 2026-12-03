@@ -362,35 +362,7 @@
       "static": "Fija"
     },
     "skipEdges": "Ignorar créditos (2:30 al inicio y al final)",
-    "reset": "Restablecer filtros",
-    "dir": {
-      "right": "hacia la derecha",
-      "down-right": "hacia abajo a la derecha",
-      "down": "hacia abajo",
-      "down-left": "hacia abajo a la izquierda",
-      "left": "hacia la izquierda",
-      "up-left": "hacia arriba a la izquierda",
-      "up": "hacia arriba",
-      "up-right": "hacia arriba a la derecha"
-    },
-    "describe": {
-      "subjectMoving": "sujeto {{dir}}",
-      "subjectStill": "sujeto inmóvil",
-      "subjectUnclear": "sujeto indeterminado",
-      "cameraPan": "paneo {{dir}}",
-      "zoomIn": "acercamiento",
-      "zoomOut": "alejamiento",
-      "cameraStatic": "cámara fija",
-      "cameraUnclear": "cámara indeterminada",
-      "speed": {
-        "slow": "lento",
-        "medium": "medio",
-        "fast": "rápido"
-      }
-    },
-    "badgeStart": "Inicio: {{desc}}",
-    "badgeEnd": "Final: {{desc}}",
-    "badgeAria": "Movimiento del plano"
+    "reset": "Restablecer filtros"
   },
   "concurrency": {
     "label": "A la vez",

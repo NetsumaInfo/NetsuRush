@@ -4,6 +4,7 @@ import { type Clip } from "@/lib/bridge";
 import { useApp } from "@/store";
 import { searchScopePaths, INDEX_CONCURRENCY_CHOICES, type IndexConcurrency } from "@/store/search";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
@@ -84,6 +85,17 @@ export function ConcurrencyControl() {
       </TooltipTrigger>
       <TooltipContent className="max-w-64">{t("concurrency.hint")}</TooltipContent>
     </Tooltip>
+  );
+}
+
+// Shown at once while a picker reads the Media Pool and the index state: the click must answer.
+export function PickLoading({ title }: { title: string }) {
+  const { t } = useTranslation("common");
+  return (
+    <Card className="block overflow-hidden p-0">
+      <div className="border-b border-border px-3 py-2 text-sm font-medium">{title}</div>
+      <div className="p-6 text-center text-xs text-muted-foreground">{t("status.loading")}</div>
+    </Card>
   );
 }
 

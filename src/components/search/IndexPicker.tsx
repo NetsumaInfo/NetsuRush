@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DetectionModelSelect } from "@/components/rushes/DetectionControls";
 import { DetectionAdvancedSettings } from "@/components/rushes/DetectionAdvancedSettings";
 import { cn } from "@/lib/utils";
-import { scopedMedia, useScopeKey, PickRow, PickHeader, ConcurrencyControl } from "@/components/search/RushPickList";
+import { scopedMedia, useScopeKey, PickRow, PickHeader, PickLoading, ConcurrencyControl } from "@/components/search/RushPickList";
 import { SearchPerfMenu } from "@/components/search/SearchPerfMenu";
 import { FRAME_CHOICES, framesOfMode, framesSatisfied, type SamplingFrames } from "@/lib/sampling";
 
@@ -54,13 +54,17 @@ export function IndexPicker({ open, onClose, onIndex }: Props) {
     })),
   );
   const scopeKey = useScopeKey();
-  const [clips, setClips] = useState<Clip[] | null>(null);       // null = fermé
+  const [clips, setClips] = useState<Clip[] | null>(null);       // null = not loaded yet
   const [pick, setPick] = useState<Set<string>>(new Set());      // sélection du picker
   const [idxMap, setIdxMap] = useState<Record<string, IndexedInfo>>({});  // état d'indexation par chemin
 
   useEffect(() => {
     if (!open) { setClips(null); return; }
     let cancelled = false;
+    // The user opens this to index: load the search model now, while they pick. A cold first rush
+    // otherwise waited for Python, torch and SigLIP (about 8 s measured) only after the click. Not
+    // during an indexing run: the request would then go to the CPU daemon and load a second copy.
+    if (!useApp.getState().indexBusy) void nr.warmSearchIndex().catch(() => {});
     (async () => {
       if (useApp.getState().clips.length === 0) await loadClips();
       const media = scopedMedia();
@@ -76,7 +80,8 @@ export function IndexPicker({ open, onClose, onIndex }: Props) {
     return () => { cancelled = true; };
   }, [open, loadClips, scopeKey]);
 
-  if (!clips) return null;
+  if (!open) return null;
+  if (!clips) return <PickLoading title={t("indexPicker.title")} />;
 
   const todo = (c: Clip) => NEEDS_INDEX.includes(clipState(idxMap[c.path], frames));
 

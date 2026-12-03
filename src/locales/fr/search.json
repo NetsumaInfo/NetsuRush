@@ -362,35 +362,7 @@
       "static": "Fixe"
     },
     "skipEdges": "Ignorer les génériques (2 min 30 au début et à la fin)",
-    "reset": "Réinitialiser les filtres",
-    "dir": {
-      "right": "vers la droite",
-      "down-right": "vers le bas à droite",
-      "down": "vers le bas",
-      "down-left": "vers le bas à gauche",
-      "left": "vers la gauche",
-      "up-left": "vers le haut à gauche",
-      "up": "vers le haut",
-      "up-right": "vers le haut à droite"
-    },
-    "describe": {
-      "subjectMoving": "sujet {{dir}}",
-      "subjectStill": "sujet immobile",
-      "subjectUnclear": "sujet indéterminé",
-      "cameraPan": "panoramique {{dir}}",
-      "zoomIn": "zoom avant",
-      "zoomOut": "zoom arrière",
-      "cameraStatic": "caméra fixe",
-      "cameraUnclear": "caméra indéterminée",
-      "speed": {
-        "slow": "lent",
-        "medium": "moyen",
-        "fast": "rapide"
-      }
-    },
-    "badgeStart": "Début : {{desc}}",
-    "badgeEnd": "Fin : {{desc}}",
-    "badgeAria": "Mouvement du plan"
+    "reset": "Réinitialiser les filtres"
   },
   "concurrency": {
     "label": "En même temps",
