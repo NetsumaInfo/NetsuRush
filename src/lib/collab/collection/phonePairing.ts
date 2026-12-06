@@ -1,19 +1,32 @@
 import i18n from "@/i18n";
+import { authClient } from "@/lib/authClient";
 import { convexCloudUrl, convexSiteUrl } from "@/lib/convexEnv";
 import { collectionApi, shareCollection } from "./session";
 
 // The phone parses this exact shape (`docs/collab.md`, "Pairing a phone"): change it there too.
 const PAIRING_SCHEME = "netsurush://pair";
-const PAIRING_VERSION = 1;
+// Version 2 adds `t`, a one-time code that signs the phone in to this account (`convex/phonePairing.ts`).
+const PAIRING_VERSION = 2;
 
-export function pairingPayload(projectId: string): string {
+export function pairingPayload(projectId: string, code: string): string {
   const query = [
     `v=${PAIRING_VERSION}`,
     `p=${encodeURIComponent(projectId)}`,
     `c=${encodeURIComponent(convexCloudUrl)}`,
     `s=${encodeURIComponent(convexSiteUrl)}`,
+    `t=${encodeURIComponent(code)}`,
   ].join("&");
   return `${PAIRING_SCHEME}?${query}`;
+}
+
+export type PairingCode = { code: string; expiresAt: number };
+
+/** A fresh one-time code for the QR: valid five minutes, usable once. */
+export async function createPairingCode(): Promise<PairingCode> {
+  const res = (await authClient.$fetch("/phone-pairing/create", { method: "POST", body: {} })) as
+    { data?: PairingCode | null; error?: { message?: string } | null };
+  if (!res?.data?.code) throw new Error(res?.error?.message || "could not create a pairing code");
+  return res.data;
 }
 
 async function phoneFolderId(name: string): Promise<string> {

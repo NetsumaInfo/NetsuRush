@@ -6,6 +6,7 @@ import { components } from "./_generated/api";
 import { query } from "./_generated/server";
 import type { DataModel } from "./_generated/dataModel";
 import authConfig from "./auth.config";
+import { phonePairing } from "./phonePairing";
 
 // URL publique du site Convex (*.convex.site) — base des routes Better Auth.
 const siteUrl = process.env.SITE_URL as string;
@@ -63,6 +64,8 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
       convex({ authConfig }),
       // Sign-in by a code sent to the address: no password to store or reset. The first code creates
       // the account.
+      // The pairing QR carries a one-time code the phone trades for its own session.
+      phonePairing(),
       emailOTP({
         otpLength: 6,
         expiresIn: 10 * 60,

@@ -21,6 +21,8 @@ import type * as heads from "../heads.js";
 import type * as http from "../http.js";
 import type * as ideas from "../ideas.js";
 import type * as media from "../media.js";
+import type * as phoneLinks from "../phoneLinks.js";
+import type * as phonePairing from "../phonePairing.js";
 import type * as projects from "../projects.js";
 import type * as site from "../site.js";
 import type * as social from "../social.js";
@@ -46,6 +48,8 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   ideas: typeof ideas;
   media: typeof media;
+  phoneLinks: typeof phoneLinks;
+  phonePairing: typeof phonePairing;
   projects: typeof projects;
   site: typeof site;
   social: typeof social;

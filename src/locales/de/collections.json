@@ -256,10 +256,11 @@
     "name": "Telefon",
     "action": "Telefon koppeln",
     "title": "Telefon koppeln",
-    "steps": "Melde dich auf dem Telefon mit demselben Konto an und scanne dann diesen Code.",
+    "steps": "Auf dem Telefon: Einstellungen, PC, Code scannen. Das Telefon meldet sich selbst bei deinem Konto an.",
     "qrLabel": "Kopplungscode des Telefons",
     "waiting": "Warte auf das Telefon…",
     "paired": "Telefon gekoppelt",
-    "badge": "Telefon-Sammlung"
+    "badge": "Telefon-Sammlung",
+    "codeFailed": "Der Code lässt sich nicht erneuern. Prüfe deine Verbindung."
   }
 }

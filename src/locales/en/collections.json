@@ -256,10 +256,11 @@
     "name": "Phone",
     "action": "Link a phone",
     "title": "Link a phone",
-    "steps": "On the phone: Settings, PC, Scan the code. Then sign in with the same account.",
+    "steps": "On the phone: Settings, PC, Scan the code. The phone signs in to your account by itself.",
     "qrLabel": "Code to link the phone",
     "waiting": "Waiting for the phone…",
     "paired": "Phone linked",
-    "badge": "Phone collection"
+    "badge": "Phone collection",
+    "codeFailed": "The code cannot be renewed. Check your connection."
   }
 }

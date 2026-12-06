@@ -9,6 +9,7 @@ import { convexConfigured } from "@/lib/convexEnv";
 import { pairingPayload } from "@/lib/collab/collection/phonePairing";
 import { useApp } from "@/store";
 import { QrCode } from "./QrCode";
+import { usePairingCode } from "./usePairingCode";
 import { usePhonePairing } from "./usePhonePairing";
 
 const QR_SIZE_CLASS = "size-48";
@@ -16,9 +17,11 @@ const QR_SIZE_CLASS = "size-48";
 function PairingDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation(["collections", "common"]);
   const pairing = usePhonePairing(open);
+  const pairingCode = usePairingCode(open);
   const loadCollections = useApp((s) => s.loadCollections);
   const loadCollectionFolders = useApp((s) => s.loadCollectionFolders);
   const ready = pairing.status === "waiting" || pairing.status === "paired";
+  const showQr = ready && pairingCode.code !== null;
 
   // The folder and collection are created behind the dialog: show them in the grid once they exist.
   useEffect(() => {
@@ -33,8 +36,9 @@ function PairingDialog({ open, onClose }: { open: boolean; onClose: () => void }
           <DialogDescription>{t("phone.steps")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-3">
-          {pairing.status === "preparing" && <div className={`${QR_SIZE_CLASS} flex items-center justify-center`}><Spinner className="size-5" /></div>}
-          {ready && <QrCode value={pairingPayload(pairing.projectId)} label={t("phone.qrLabel")} className={`${QR_SIZE_CLASS} rounded-lg`} />}
+          {!showQr && pairing.status !== "failed" && <div className={`${QR_SIZE_CLASS} flex items-center justify-center`}><Spinner className="size-5" /></div>}
+          {showQr && <QrCode value={pairingPayload(pairing.projectId, pairingCode.code!)} label={t("phone.qrLabel")} className={`${QR_SIZE_CLASS} rounded-lg`} />}
+          {pairingCode.failed && <p role="alert" className="text-center text-xs text-destructive">{t("phone.codeFailed")}</p>}
           {pairing.status === "failed" && <p role="alert" className="text-center text-xs text-destructive">{pairing.message}</p>}
           {pairing.status === "waiting" && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner className="size-3.5" />{t("phone.waiting")}</p>}
           {pairing.status === "paired" && <p role="status" className="flex items-center gap-2 text-sm font-medium text-primary"><Smartphone className="size-4" />{t("phone.paired")}</p>}

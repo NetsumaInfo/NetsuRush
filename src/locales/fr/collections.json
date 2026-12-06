@@ -256,10 +256,11 @@
     "name": "Téléphone",
     "action": "Lier un téléphone",
     "title": "Lier un téléphone",
-    "steps": "Sur le téléphone : Paramètres, PC, Scanner le code. Puis connecte-toi avec le même compte.",
+    "steps": "Sur le téléphone : Paramètres, PC, Scanner le code. Le téléphone se connecte tout seul à ton compte.",
     "qrLabel": "Code pour lier le téléphone",
     "waiting": "En attente du téléphone…",
     "paired": "Téléphone lié",
-    "badge": "Collection du téléphone"
+    "badge": "Collection du téléphone",
+    "codeFailed": "Le code ne se renouvelle pas. Vérifie ta connexion."
   }
 }
