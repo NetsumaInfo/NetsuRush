@@ -2554,6 +2554,7 @@ export interface NrApi {
   bugStatus(): Promise<{ ok: boolean; configured: boolean; maxAttachments?: number; maxAttachmentMB?: number }>;
   // Specs de la machine, lues par le core (jamais saisies par le testeur).
   bugContext(): Promise<BugContext | { ok: false }>;
+  machineName(): Promise<string>;
   status(): Promise<ResolveInfo>;
   listMediaPool(): Promise<MediaList>;
   importToMediaPool(paths: string[]): Promise<{ ok: boolean; count?: number; error?: string }>;
@@ -3099,6 +3100,7 @@ const mock: NrApi = {
   bugReport: async () => ({ ok: false, message: i18n.t("common:mock.outsideApp") }),
   bugStatus: async () => ({ ok: true, configured: false, maxAttachments: 8, maxAttachmentMB: 10 }),
   bugContext: async () => ({ ok: false as const }),
+  machineName: async () => "",
   // Optimisation : no-op hors app (l'UI rend mais ne pilote rien).
   optimizeDiagnose: async () => ({
     connected: false, project: null, timeline: null, version: null,

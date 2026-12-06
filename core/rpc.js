@@ -509,6 +509,8 @@ function createRpc() {
     "bug:status": () => bugreport.status(),
     // Specs de la machine du testeur : affichées dans le formulaire, recollectées à l'envoi.
     "bug:context": () => bugContext.collectBugContext(),
+    // The name a phone shows to tell this machine from the account's other desktops.
+    "system:machineName": () => require("os").hostname(),
 
     // --- Optimisation : diagnostic (lecture seule) + arrêt de tâches (API native) + nettoyage cache.
     // Aucune écriture de réglage, aucun lancement de rendu, aucune génération de cache/proxy. ---

@@ -21,7 +21,7 @@ const WRAP_RETRY_MS = 4000;
  * flushed (`collab-core/src/service.rs`, `ensure_key_epoch`), never on a timer. So while the dialog
  * is up the project stays open, and a device that was not there at the start triggers a flush.
  */
-async function wrapKeyForNewDevice(projectId: string, isCancelled: () => boolean) {
+export async function wrapKeyForNewDevice(projectId: string, isCancelled: () => boolean) {
   for (let attempt = 0; attempt < WRAP_ATTEMPTS && !isCancelled(); attempt++) {
     try { await flushCheckpoint(projectId); return; }
     catch (error) {

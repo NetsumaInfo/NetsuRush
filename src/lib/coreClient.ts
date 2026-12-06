@@ -753,6 +753,7 @@ export function makeCoreClient(): NrApi {
     bugReport: (request) => call("bug:report", [request]),
     bugStatus: () => call("bug:status"),
     bugContext: () => call("bug:context"),
+    machineName: () => call("system:machineName"),
     status: () => call("resolve:status"),
     listMediaPool: () => call("resolve:listMediaPool"),
     importToMediaPool: (paths) => call("resolve:import", [paths]),

@@ -176,6 +176,18 @@ export default defineSchema({
     rotationRequired: v.optional(v.boolean()),
   }).index("by_owner", ["ownerId"]),
 
+  // Which shared collection a desktop keeps for the phone, per account: a phone signed in to the
+  // same account finds its desktop here without a QR. The collection's name stays encrypted; the
+  // label is the machine name the desktop announces, shown to the phone to tell two desktops apart.
+  phoneLinks: defineTable({
+    userId: v.string(),
+    projectId: v.id("projects"),
+    label: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_project", ["projectId"]),
+
   projectMembers: defineTable({
     projectId: v.id("projects"),
     userId: v.string(),

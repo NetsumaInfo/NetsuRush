@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
-import { type Collection } from "@/lib/bridge";
+import { useEffect, useRef, useState } from "react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { nr, type Collection } from "@/lib/bridge";
+import { api } from "@/lib/convexApi";
 import { collectionApi } from "@/lib/collab/collection/session";
 import { useSharedCollection } from "@/lib/collab/collection/useSharedCollection";
+import { wrapKeyForNewDevice } from "./usePhonePairing";
 
 // What the phone sends must land without anyone opening its collection: the shots' files and the
 // whole rushes are fetched from the phone only while it is still serving them, often a few minutes.
@@ -17,7 +20,48 @@ export function PhoneInbox() {
 
 function PhoneWatcher({ collection }: { collection: Collection }) {
   useSharedCollection(collection);
+  const projectId = collection.collaboration?.projectId ?? null;
+  useAnnounceToPhones(projectId);
+  useWrapKeyForNewPhones(projectId);
   return null;
+}
+
+type ProjectDevice = { deviceId: string };
+
+/** Tells the account which collection is the phone's, so a phone signed in to it links without a QR. */
+function useAnnounceToPhones(projectId: string | null) {
+  const { isAuthenticated } = useConvexAuth();
+  const announce = useMutation(api.phoneLinks.announce);
+  useEffect(() => {
+    if (!projectId || !isAuthenticated) return;
+    void nr.machineName()
+      .catch(() => "")
+      .then((label) => announce({ projectId: projectId as never, label }))
+      .catch((error) => console.warn("[phone] announce failed", error));
+  }, [projectId, isAuthenticated, announce]);
+}
+
+/**
+ * A phone that links without the pairing dialog still needs the project key, and the desktop only
+ * wraps it on open or on a checkpoint flush. So a device that shows up while the app runs triggers
+ * a flush, the same one the dialog does.
+ */
+function useWrapKeyForNewPhones(projectId: string | null) {
+  const { isAuthenticated } = useConvexAuth();
+  const devices = useQuery(api.devices.listProjectDevices,
+    projectId && isAuthenticated ? { projectId } : "skip") as ProjectDevice[] | undefined;
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!projectId || !devices) return;
+    const ids = new Set(devices.map((device) => device.deviceId));
+    const before = known.current;
+    known.current = ids;
+    if (!before || ![...ids].some((id) => !before.has(id))) return;
+    let cancelled = false;
+    void wrapKeyForNewDevice(projectId, () => cancelled)
+      .catch((error) => console.warn("[phone] key not wrapped for the new device", error));
+    return () => { cancelled = true; };
+  }, [projectId, devices]);
 }
 
 function usePhoneCollections(): Collection[] {
