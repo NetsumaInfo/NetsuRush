@@ -1,7 +1,7 @@
 // Onglet Collections : navigateur de DOSSIERS (hiérarchie) + collections rangées dedans ↔ détail.
 // Modes d'affichage (Galerie mosaïque / Grille / Compact — plus de « Liste ») + tri + filtre par
 // GROUPES (tags de collection). Cartes enrichies : mini description + tags. Créer/ranger/déplacer.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { Plus, Folder, ChevronRight, MoreVertical } from "lucide-react";
@@ -35,6 +35,8 @@ import { Toggle } from "@/components/ui/toggle";
 import { FolderEditor } from "./FolderEditor";
 import { CollectionDetail } from "./CollectionDetail";
 import { FolderNameDialog } from "./FolderNameDialog";
+import { LoadError } from "./LoadError";
+import { errorText } from "@/lib/errorText";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
   sortCollections, loadListView, saveListView, loadListSort, saveListSort, folderTrail, childFolders,
@@ -138,7 +140,13 @@ export function CollectionsView() {
   const setDisplay = (patch: Partial<CollDisplay>) => setDisplayState((d) => { const n = { ...d, ...patch }; saveCollDisplay(n); return n; });
   const toggleFav = (id: string) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; saveCollFavs(n); return n; });
 
-  useEffect(() => { void s.loadCollections(); void s.loadCollectionFolders(); }, [s.loadCollections, s.loadCollectionFolders]);
+  // A failed load is shown in the panel with its cause and a retry, never as "no collection".
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reloadList = useCallback(() => {
+    setLoadError(null);
+    Promise.all([s.loadCollections(), s.loadCollectionFolders()]).catch((e) => setLoadError(errorText(e)));
+  }, [s.loadCollections, s.loadCollectionFolders]);
+  useEffect(() => { reloadList(); }, [reloadList]);
   // Un archivage différé travaille sans rien ouvrir : la carte du dossier est le seul endroit où
   // l'utilisateur peut le voir arriver.
   const queued = useArchiveQueue();
@@ -444,12 +452,15 @@ export function CollectionsView() {
             ))}
         </div>
 
-        {!s.collectionsLoading && !s.collections.length && (
+        {loadError && (
+          <LoadError className="mt-4" title={tr("loadError.collections")} cause={loadError} onRetry={reloadList} />
+        )}
+        {!loadError && !s.collectionsLoading && !s.collections.length && (
           <Card className="mt-4 p-6 text-sm text-muted-foreground">
             {tr("list.emptyAll")}
           </Card>
         )}
-        {!s.collectionsLoading && s.collections.length > 0 && shown.length === 0 && subfolders.length === 0 && (
+        {!loadError && !s.collectionsLoading && s.collections.length > 0 && shown.length === 0 && subfolders.length === 0 && (
           <Card className="mt-4 flex items-center gap-2 p-6 text-sm text-muted-foreground">
             <NetsuIcon name="folder-move" className="size-4" /> {q ? tr("list.folderEmptyFiltered") : tr("list.folderEmpty")}
           </Card>

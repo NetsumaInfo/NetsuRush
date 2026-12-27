@@ -35,6 +35,19 @@
     "indexCount_one": "Index faces ({{count}})",
     "indexCount_other": "Index faces ({{count}})"
   },
+  "analysisPicker": {
+    "title": "Choose the footage to analyze",
+    "kinds": "Analyze:",
+    "kindShots": "Shots",
+    "kindFaces": "Faces",
+    "kindsHint": "Shots: cuts the footage and prepares it for search. Faces: finds the faces in each shot. Both: faces run right after, on the same cut.",
+    "runBoth_one": "Index shots and faces ({{count}})",
+    "runBoth_other": "Index shots and faces ({{count}})",
+    "reindexBothHint": "Redoes the shots, then the faces, even in clips already done",
+    "busy": "This analysis is already running. Start the next one when it ends.",
+    "facesNext_one": "Faces next ({{count}} clip)",
+    "facesNext_other": "Faces next ({{count}} clips)"
+  },
   "indexPicker": {
     "title": "Choose the footage to index",
     "todo": "To do",
@@ -91,13 +104,25 @@
     "stalledShort": "Not responding",
     "countOf": "{{n}} of {{total}}"
   },
+  "facePins": {
+    "label_one": "Face:",
+    "label_other": "Faces:",
+    "alt": "Picked face",
+    "remove": "Remove this face",
+    "add": "Add a face",
+    "addTooltip": "Keeps this face and adds another: only the shots where they appear together stay",
+    "hint": "Type words in the bar to narrow it down (e.g. “running”)",
+    "queryLabel_one": "Picked face",
+    "queryLabel_other": "{{count}} picked faces"
+  },
   "galleryPanel": {
     "card": {
       "search": "Search",
       "select": "Select",
       "deselect": "Deselect",
       "newCharacter": "New character",
-      "addTo": "Add to…"
+      "addTo": "Add to…",
+      "addToSearch": "Add to search"
     },
     "create": "Create",
     "cancelSelectionAria": "Cancel selection",
@@ -324,17 +349,22 @@
     "countBadge_other": "{{count}} projects",
     "current": "Current",
     "empty": "No projects recorded yet.",
-    "hint": "Search and faces only cover the checked projects. A project shows up here once it has been opened in NetsuRush.",
+    "hint": "A project shows up here once it has been opened in NetsuRush.",
     "loading": "Reading projects…",
     "open": "Projects",
-    "openTooltip": "Choose which projects the search covers",
+    "openTooltip": "Choose where to search: this project, other projects or all your footage",
     "reset": "Current project",
     "rushCount_one": "{{count}} clip",
     "rushCount_other": "{{count}} clips",
     "scan": "Scan Resolve projects",
     "scanStarting": "Preparing…",
     "selectAll": "Select all",
-    "title": "Included projects"
+    "title": "Search in",
+    "allFootageHint": "Ignores the project choice below",
+    "filterPlaceholder": "Search projects",
+    "filterAria": "Filter projects",
+    "noMatch": "No project matches.",
+    "subtitle": "Search, faces and counts only look at the projects switched on."
   },
   "motion": {
     "aria": "Filter by motion",

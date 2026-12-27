@@ -23,6 +23,8 @@ import { BugReporterField, type ReporterIdentity } from "./BugReporterField";
 import { AttachmentPicker } from "./AttachmentPicker";
 import { SystemSpecsCard } from "./SystemSpecsCard";
 import { useBugContext } from "./useBugContext";
+import { DiscordIcon } from "@/components/DiscordIcon";
+import { DISCORD_INVITE } from "@/lib/community";
 
 // La navigation, plus les deux écrans qui n'y figurent pas.
 const MODULE_IDS = [...NAV.map((n) => ({ id: n.id as string, label: n.label as string | null })), { id: "settings", label: null }, { id: "setup", label: null }];
@@ -199,9 +201,17 @@ export function BugReportForm() {
     <section className="mt-10 border-t border-border pt-7">
       <h2 className="text-sm font-medium">{t("bugReport.title")}</h2>
       {configured === false && (
-        <p className="mt-3 rounded-md border border-[var(--color-warn)]/40 bg-[var(--color-warn)]/10 px-3 py-2 text-xs text-[var(--color-warn)]">
-          <Trans t={t} i18nKey="bugReport.noWebhook" components={{ c1: <code />, c2: <code /> }} />
-        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-[var(--color-warn)]/40 bg-[var(--color-warn)]/10 px-3 py-2 text-xs text-[var(--color-warn)]">
+          <p className="min-w-0 flex-1">{t("bugReport.noWebhook")}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void nr.openExternal(DISCORD_INVITE)}>
+            <DiscordIcon className="size-3.5 text-[#5865F2]" /> {t("common:beta.discord")}
+          </Button>
+          {import.meta.env.DEV && (
+            <p className="basis-full text-muted-foreground">
+              <Trans t={t} i18nKey="bugReport.noWebhookDev" components={{ c1: <code />, c2: <code /> }} />
+            </p>
+          )}
+        </div>
       )}
 
       <form onSubmit={submit} className="mt-4 flex flex-col gap-4">

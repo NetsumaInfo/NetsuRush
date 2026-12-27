@@ -35,6 +35,19 @@
     "indexCount_one": "Gesichter indexieren ({{count}})",
     "indexCount_other": "Gesichter indexieren ({{count}})"
   },
+  "analysisPicker": {
+    "title": "Rohmaterial zum Analysieren wählen",
+    "kinds": "Analysieren:",
+    "kindShots": "Shots",
+    "kindFaces": "Gesichter",
+    "kindsHint": "Shots: schneidet das Material und bereitet es für die Suche vor. Gesichter: findet die Gesichter in jedem Shot. Beides: Die Gesichter folgen direkt danach, mit demselben Schnitt.",
+    "runBoth_one": "Shots und Gesichter indexieren ({{count}})",
+    "runBoth_other": "Shots und Gesichter indexieren ({{count}})",
+    "reindexBothHint": "Macht die Shots und danach die Gesichter neu, auch bei bereits erledigten Clips",
+    "busy": "Diese Analyse läuft bereits. Starte die nächste, wenn sie fertig ist.",
+    "facesNext_one": "Danach Gesichter ({{count}} Clip)",
+    "facesNext_other": "Danach Gesichter ({{count}} Clips)"
+  },
   "indexPicker": {
     "title": "Rohmaterial zum Indizieren wählen",
     "todo": "Offen",
@@ -91,13 +104,25 @@
     "stalledShort": "Reagiert nicht",
     "countOf": "{{n}} von {{total}}"
   },
+  "facePins": {
+    "label_one": "Gesicht:",
+    "label_other": "Gesichter:",
+    "alt": "Gewähltes Gesicht",
+    "remove": "Dieses Gesicht entfernen",
+    "add": "Gesicht hinzufügen",
+    "addTooltip": "Behält dieses Gesicht und fügt ein weiteres hinzu: Nur Shots, in denen beide vorkommen, bleiben",
+    "hint": "Gib Wörter in die Leiste ein, um einzugrenzen (z. B. „rennt“)",
+    "queryLabel_one": "Gewähltes Gesicht",
+    "queryLabel_other": "{{count}} gewählte Gesichter"
+  },
   "galleryPanel": {
     "card": {
       "search": "Suchen",
       "select": "Auswählen",
       "deselect": "Abwählen",
       "newCharacter": "Neuer Charakter",
-      "addTo": "Hinzufügen zu…"
+      "addTo": "Hinzufügen zu…",
+      "addToSearch": "Zur Suche hinzufügen"
     },
     "create": "Anlegen",
     "cancelSelectionAria": "Auswahl aufheben",
@@ -324,17 +349,22 @@
     "countBadge_other": "{{count}} Projekte",
     "current": "Aktuell",
     "empty": "Noch kein Projekt erfasst.",
-    "hint": "Suche und Gesichter berücksichtigen nur die angehakten Projekte. Ein Projekt erscheint hier, sobald es einmal in NetsuRush geöffnet wurde.",
+    "hint": "Ein Projekt erscheint hier, sobald es einmal in NetsuRush geöffnet wurde.",
     "loading": "Projekte werden gelesen…",
     "open": "Projekte",
-    "openTooltip": "Projekte auswählen, die die Suche abdeckt",
+    "openTooltip": "Wählen, wo gesucht wird: dieses Projekt, andere Projekte oder dein gesamtes Material",
     "reset": "Aktuelles Projekt",
     "rushCount_one": "{{count}} Clip",
     "rushCount_other": "{{count}} Clips",
     "scan": "Resolve-Projekte erfassen",
     "scanStarting": "Vorbereitung…",
     "selectAll": "Alle auswählen",
-    "title": "Einbezogene Projekte"
+    "title": "Suchen in",
+    "allFootageHint": "Ignoriert die Projektauswahl darunter",
+    "filterPlaceholder": "Projekt suchen",
+    "filterAria": "Projekte filtern",
+    "noMatch": "Kein Projekt passt.",
+    "subtitle": "Suche, Gesichter und Zähler berücksichtigen nur die eingeschalteten Projekte."
   },
   "motion": {
     "aria": "Nach Bewegung filtern",

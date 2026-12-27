@@ -297,7 +297,7 @@ function SharingInner() {
             >
               {t(own ? "projects.delete" : "projects.leave")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirmProject(null)}>
+            <Button size="sm" variant="ghost" aria-label={t("username.cancel")} onClick={() => setConfirmProject(null)}>
               <NetsuIcon name="close" className="size-3.5" />
             </Button>
           </>
@@ -397,7 +397,7 @@ function SharingInner() {
                 <Button size="sm" variant="ghost" onClick={() => void respondRequest({ requestId: request.requestId, accept: true })}>
                   <NetsuIcon name="check" className="size-3.5" /> {t("friends.accept")}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => void respondRequest({ requestId: request.requestId, accept: false })}>
+                <Button size="sm" variant="ghost" aria-label={t("invites.decline")} onClick={() => void respondRequest({ requestId: request.requestId, accept: false })}>
                   <NetsuIcon name="close" className="size-3.5" />
                 </Button>
               </Row>
@@ -410,7 +410,7 @@ function SharingInner() {
                 <span className="text-xs text-muted-foreground">
                   {request.pending ? t("friends.notYetJoined") : t("friends.awaiting")}
                 </span>
-                <Button size="sm" variant="ghost" onClick={() => void respondRequest({ requestId: request.requestId, accept: false })}>
+                <Button size="sm" variant="ghost" aria-label={t("members.cancelInvite")} onClick={() => void respondRequest({ requestId: request.requestId, accept: false })}>
                   <NetsuIcon name="close" className="size-3.5" />
                 </Button>
               </Row>
@@ -441,7 +441,7 @@ function SharingInner() {
                 <Button size="sm" onClick={() => void answerInvite(invite, true)}>
                   <NetsuIcon name="check" className="size-3.5" /> {t("invites.join")}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => void answerInvite(invite, false)}>
+                <Button size="sm" variant="ghost" aria-label={t("invites.decline")} onClick={() => void answerInvite(invite, false)}>
                   <NetsuIcon name="close" className="size-3.5" />
                 </Button>
               </Row>

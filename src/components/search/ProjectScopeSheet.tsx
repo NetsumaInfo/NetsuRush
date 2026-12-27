@@ -5,7 +5,8 @@ import { NetsuIcon } from "@/components/ui/netsu-icon";
 
 import { useApp } from "@/store";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
@@ -35,6 +36,7 @@ export function ProjectScopeSheet() {
   // parce que c'est là qu'on constate qu'un ancien projet manque.
   const [scan, setScan] = useState<ProjectScanProgress | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
   useEffect(() => nr.onProjectScan((p) => setScan(p.finished ? null : p)), []);
 
   const runScan = async () => {
@@ -61,6 +63,12 @@ export function ProjectScopeSheet() {
   const allScope = searchScope === "all";
   const isChecked = (name: string) =>
     allScope ? false : (selected.length ? selected.includes(name) : name === current);
+
+  const q = filter.trim().toLowerCase();
+  // The current project first, then the others by name: it is the one most often switched on.
+  const shown = projects
+    .filter((p) => !q || p.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(!!b.current) - Number(!!a.current) || a.name.localeCompare(b.name));
 
   const toggle = (name: string) => {
     // Cocher un projet quitte le mode « tout l'index ».
@@ -97,16 +105,21 @@ export function ProjectScopeSheet() {
           </Tooltip>
         </header>
 
-        <div className="p-2">
-          <Button variant="ghost"
-            type="button"
-            onClick={() => setSearchScope(allScope ? "project" : "all")}
-            className={`h-auto justify-start whitespace-normal text-left font-normal border-0 p-0 gap-0 rounded-none hover:bg-transparent dark:hover:bg-transparent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted ${allScope ? "bg-primary/10 text-primary hover:bg-primary/15" : ""}`}
-          >
-            <NetsuIcon name="library" className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-sm">{t("projectScope.allFootage")}</span>
-            {allScope && <Badge variant="secondary" className="shrink-0">{t("projectScope.activeMode")}</Badge>}
-          </Button>
+        {/* One switch per line: the whole row is the label, so a click anywhere flips it. */}
+        <div className="space-y-2 border-b border-border p-2">
+          <p className="px-2 pt-1 text-xs leading-relaxed text-muted-foreground">{t("projectScope.subtitle")}</p>
+          <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-muted">
+            <NetsuIcon name="library" className={`size-4 shrink-0 ${allScope ? "text-primary" : "text-muted-foreground"}`} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm">{t("projectScope.allFootage")}</span>
+              <span className="block truncate text-xs text-muted-foreground">{t("projectScope.allFootageHint")}</span>
+            </span>
+            <Switch checked={allScope} onCheckedChange={(on) => setSearchScope(on ? "all" : "project")} />
+          </label>
+          {projects.length > 8 && (
+            <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("projectScope.filterPlaceholder")}
+              aria-label={t("projectScope.filterAria")} className="h-8 text-sm" />
+          )}
         </div>
 
         <ScrollArea className="flex-1">
@@ -123,18 +136,25 @@ export function ProjectScopeSheet() {
                 <p className="text-xs leading-relaxed text-muted-foreground">{t("projectScope.hint")}</p>
               </li>
             )}
-            {projects.map((p) => (
-              <li key={p.name} className="flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted">
-                <Checkbox checked={isChecked(p.name)} onCheckedChange={() => toggle(p.name)} aria-label={p.name} />
-                <Button variant="ghost" type="button" className="h-auto justify-start whitespace-normal text-left font-normal border-0 p-0 gap-0 rounded-none hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0 min-w-0 flex-1 text-left" onClick={() => toggle(p.name)}>
-                  <span className="block truncate text-sm">{p.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {t("projectScope.rushCount", { count: p.count })}
+            {shown.map((p) => (
+              <li key={p.name}>
+                <label className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted ${allScope ? "opacity-60" : ""}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-sm">{p.name}</span>
+                      {p.current && <Badge variant="secondary" className="shrink-0">{t("projectScope.current")}</Badge>}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {t("projectScope.rushCount", { count: p.count })}
+                    </span>
                   </span>
-                </Button>
-                {p.current && <Badge variant="secondary" className="shrink-0">{t("projectScope.current")}</Badge>}
+                  <Switch checked={isChecked(p.name)} onCheckedChange={() => toggle(p.name)} />
+                </label>
               </li>
             ))}
+            {scope !== null && projects.length > 0 && shown.length === 0 && (
+              <li className="px-2 py-3 text-xs text-muted-foreground">{t("projectScope.noMatch")}</li>
+            )}
           </ul>
         </ScrollArea>
 

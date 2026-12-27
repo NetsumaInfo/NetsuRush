@@ -151,6 +151,7 @@ export function ProcessSection() {
                         variant="ghost"
                         size="icon-sm"
                         disabled={p.critical}
+                        aria-label={p.critical ? t("process.protectedTip") : t("process.kill")}
                         onClick={() => setTarget(p)}
                       />
                     }>

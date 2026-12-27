@@ -102,6 +102,11 @@
     "grid": "Grid",
     "compact": "Compact"
   },
+  "loadError": {
+    "collections": "Couldn't load collections.",
+    "detail": "Couldn't load this folder.",
+    "retry": "Try again"
+  },
   "detail": {
     "shotWord": "Shot",
     "removed": "“{{name}}” removed — Ctrl+Z to undo.",

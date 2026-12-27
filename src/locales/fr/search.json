@@ -35,6 +35,19 @@
     "indexCount_one": "Indexer les visages ({{count}})",
     "indexCount_other": "Indexer les visages ({{count}})"
   },
+  "analysisPicker": {
+    "title": "Choisir les rushs à analyser",
+    "kinds": "Analyser :",
+    "kindShots": "Plans",
+    "kindFaces": "Visages",
+    "kindsHint": "Plans : découpe les rushs et les prépare pour la recherche. Visages : repère les visages de chaque plan. Les deux : les visages passent juste après, sur la même découpe.",
+    "runBoth_one": "Indexer plans et visages ({{count}})",
+    "runBoth_other": "Indexer plans et visages ({{count}})",
+    "reindexBothHint": "Refait les plans puis les visages, même sur les rushs déjà faits",
+    "busy": "Cette analyse tourne déjà. Lance la suite quand elle a fini.",
+    "facesNext_one": "Visages ensuite ({{count}} rush)",
+    "facesNext_other": "Visages ensuite ({{count}} rushs)"
+  },
   "indexPicker": {
     "title": "Choisir les rushs à indexer",
     "todo": "À faire",
@@ -91,13 +104,25 @@
     "stalledShort": "Ne répond plus",
     "countOf": "{{n}} sur {{total}}"
   },
+  "facePins": {
+    "label_one": "Visage :",
+    "label_other": "Visages :",
+    "alt": "Visage choisi",
+    "remove": "Retirer ce visage",
+    "add": "Ajouter un visage",
+    "addTooltip": "Garde ce visage et ajoute-en un autre : seuls les plans où ils apparaissent ensemble restent",
+    "hint": "Écris des mots dans la barre pour préciser (ex. « qui court »)",
+    "queryLabel_one": "Visage choisi",
+    "queryLabel_other": "{{count}} visages choisis"
+  },
   "galleryPanel": {
     "card": {
       "search": "Chercher",
       "select": "Sélectionner",
       "deselect": "Désélectionner",
       "newCharacter": "Nouveau personnage",
-      "addTo": "Ajouter à…"
+      "addTo": "Ajouter à…",
+      "addToSearch": "Ajouter à la recherche"
     },
     "create": "Créer",
     "cancelSelectionAria": "Annuler la sélection",
@@ -324,17 +349,22 @@
     "countBadge_other": "{{count}} projets",
     "current": "Actuel",
     "empty": "Aucun projet enregistré pour l'instant.",
-    "hint": "La recherche et les visages ne portent que sur les projets cochés. Un projet apparaît ici dès qu'il a été ouvert une fois dans NetsuRush.",
+    "hint": "Un projet apparaît ici dès qu'il a été ouvert une fois dans NetsuRush.",
     "loading": "Lecture des projets…",
     "open": "Projets",
-    "openTooltip": "Choisir les projets inclus dans la recherche",
+    "openTooltip": "Choisir où chercher : ce projet, d'autres projets ou tous tes rushs",
     "reset": "Projet actuel",
     "rushCount_one": "{{count}} rush",
-    "rushCount_other": "{{count}} rush",
+    "rushCount_other": "{{count}} rushs",
     "scan": "Recenser les projets Resolve",
     "scanStarting": "Préparation…",
     "selectAll": "Tout sélectionner",
-    "title": "Projets inclus"
+    "title": "Chercher dans",
+    "allFootageHint": "Ignore le choix des projets ci-dessous",
+    "filterPlaceholder": "Rechercher un projet",
+    "filterAria": "Filtrer les projets",
+    "noMatch": "Aucun projet ne correspond.",
+    "subtitle": "La recherche, les visages et les compteurs ne regardent que les projets activés."
   },
   "motion": {
     "aria": "Filtrer par mouvement",

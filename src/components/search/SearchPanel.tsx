@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ReferencePicker } from "@/components/search/ReferencePicker";
 import { FaceRefPicker } from "@/components/search/FaceRefPicker";
 import { CharacterChips } from "@/components/search/CharacterChips";
+import { FacePins } from "@/components/search/FacePins";
 import { FaceModelsBanner } from "@/components/search/FaceModelsBanner";
 import { ProjectScopeSheet } from "@/components/search/ProjectScopeSheet";
 import { FaceHubDialog } from "@/components/search/FaceHubDialog";
@@ -18,13 +19,13 @@ import { SearchBar } from "@/components/search/SearchBar";
 import { RefTray } from "@/components/search/RefTray";
 import { IndexStatusBar } from "@/components/search/IndexStatusBar";
 import { ExcludeRow } from "@/components/search/ExcludeRow";
-import { IndexPicker } from "@/components/search/IndexPicker";
-import { FaceIndexPicker } from "@/components/search/FaceIndexPicker";
+import { AnalysisPicker, type AnalysisKinds } from "@/components/search/AnalysisPicker";
 import { IndexProgress } from "@/components/search/IndexProgress";
 import { SearchResults } from "@/components/search/SearchResults";
 import { TimelineDrop } from "@/components/rushes/TimelineDrop";
 import { ScrollTopButton } from "@/components/common/ScrollTopButton";
 import { IMAGE_RE, ipcErr, grid } from "@/components/search/searchHelpers";
+import type { SamplingFrames } from "@/lib/sampling";
 
 // Recherche de plans par langage naturel / image (SigLIP 2).
 // L'index = 1 embedding par plan détecté (réutilise la détection NetsuRush), cache SQLite.
@@ -34,7 +35,7 @@ export function SearchPanel() {
     searchHits, searching, searchError, searchNotice, searchQuery, searchStatusInfo, indexBusy, indexCancel, faceBusy, faceCancel,
     refreshSearchStatus, runSearch, indexClips, cancelIndexing, cancelFaceIndexing,
     posQuery, setPosQuery, negativeQuery, setNegativeQuery,
-    refs, addImageRefs, removeRef, clearRefs, indexFaces, openFaceHub,
+    refs, addImageRefs, removeRef, clearRefs, indexFaces, indexShotsThenFaces, facesQueued, openFaceHub,
     characters,
     searchScope, loadClips, clipsLoading, clipsRevalidating, activeHost,
     selectedProjects, projectScope, projectScopeOpen, loadProjectScope, setProjectScopeOpen, clips,
@@ -44,7 +45,7 @@ export function SearchPanel() {
     refreshSearchStatus: s.refreshSearchStatus, runSearch: s.runSearch, indexClips: s.indexClips, cancelIndexing: s.cancelIndexing, cancelFaceIndexing: s.cancelFaceIndexing,
     posQuery: s.posQuery, setPosQuery: s.setPosQuery, negativeQuery: s.negativeQuery, setNegativeQuery: s.setNegativeQuery,
     refs: s.refs, addImageRefs: s.addImageRefs, removeRef: s.removeRef, clearRefs: s.clearRefs,
-    indexFaces: s.indexFaces, openFaceHub: s.openFaceHub,
+    indexFaces: s.indexFaces, indexShotsThenFaces: s.indexShotsThenFaces, facesQueued: s.facesQueued, openFaceHub: s.openFaceHub,
     characters: s.characters,
     searchScope: s.searchScope, loadClips: s.loadClips,
     clipsLoading: s.clipsLoading, clipsRevalidating: s.clipsRevalidating, activeHost: s.activeHost,
@@ -53,8 +54,12 @@ export function SearchPanel() {
     setProjectScopeOpen: s.setProjectScopeOpen, clips: s.clips,
   })));
 
-  const [pickerOpen, setPickerOpen] = useState(false);   // sélecteur de rush à indexer ouvert
-  const [faceIdxPicker, setFaceIdxPicker] = useState(false);   // sélecteur de rush pour l'indexation des visages
+  // Passes chosen in the analysis picker; null = closed. One picker for shots and faces.
+  const [analysis, setAnalysis] = useState<AnalysisKinds | null>(null);
+  const pickerOpen = analysis !== null;
+  // A status-bar button opens the picker on its pass, or switches an open picker to it alone.
+  const openAnalysis = (kind: "shots" | "faces") => setAnalysis((cur) =>
+    cur && cur[kind] && !cur[kind === "shots" ? "faces" : "shots"] ? null : { shots: kind === "shots", faces: kind === "faces" });
   const [dragOver, setDragOver] = useState(false);       // image externe en cours de drop
   const [refPicker, setRefPicker] = useState(false);     // picker de référence (médias / découpes)
   const [searchWarming, setSearchWarming] = useState(false);
@@ -68,6 +73,7 @@ export function SearchPanel() {
   useEffect(() => { if (negativeQuery) setExcludeOpen(true); }, [negativeQuery]);
 
   const refreshCharacters = useApp((s) => s.refreshCharacters);
+  const facePinCount = useApp((s) => s.facePins.length);
   useEffect(() => { refreshSearchStatus(); refreshCharacters(); }, [refreshSearchStatus, refreshCharacters]);
   // Le registre projet → rushs se lit au montage : la portée par défaut (projet actuel) doit être
   // résolue AVANT la première recherche, même si l'utilisateur n'ouvre jamais le panneau.
@@ -102,9 +108,11 @@ export function SearchPanel() {
     } catch (e) { ipcErr(e); }
   }
 
-  async function onIndexFacesSelection(paths: string[], force: boolean) {
+  async function onRunAnalysis(paths: string[], kinds: AnalysisKinds, force: boolean, frames: SamplingFrames) {
     try {
-      if (paths.length) await indexFaces(paths, force);
+      if (kinds.shots && kinds.faces) await indexShotsThenFaces(paths, force, frames);
+      else if (kinds.faces) await indexFaces(paths, force);
+      else await indexClips(paths, force, frames);
     } catch (e) { ipcErr(e); }
   }
 
@@ -162,7 +170,7 @@ export function SearchPanel() {
     });
   }
 
-  const canSearch = !!posQuery.trim() || refs.length > 0;
+  const canSearch = !!posQuery.trim() || refs.length > 0 || facePinCount > 0;
   const projectScopeLoading = searchScope === "project"
     && (!projectScopeReady || clipsLoading || clipsRevalidating);
   // Libellé du bouton de portée : « Tous les rush », le nom du projet unique, ou « N projets ».
@@ -239,6 +247,7 @@ export function SearchPanel() {
         />
       )}
 
+      <FacePins />
       <CharacterChips />
 
       <RefTray
@@ -252,28 +261,24 @@ export function SearchPanel() {
         warming={searchWarming}
         indexed={indexed} frames={frames}
         indexing={indexing} facing={facing}
-        pickerOpen={pickerOpen} faceIdxPickerOpen={faceIdxPicker}
-        onOpenPicker={() => setPickerOpen((v) => !v)}
-        onIndexFaces={() => setFaceIdxPicker((v) => !v)}
+        pickerOpen={!!analysis?.shots} faceIdxPickerOpen={!!analysis?.faces}
+        onOpenPicker={() => openAnalysis("shots")}
+        onIndexFaces={() => openAnalysis("faces")}
       />
 
       {refPicker && <ReferencePicker onClose={() => setRefPicker(false)} />}
       <FaceRefPicker />
       <FaceHubDialog />
 
-      <IndexPicker
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onIndex={(paths, force, frames) => indexClips(paths, force, frames)}
+      <AnalysisPicker
+        kinds={analysis}
+        onKinds={setAnalysis}
+        onClose={() => setAnalysis(null)}
+        onRun={onRunAnalysis}
       />
 
-      <FaceIndexPicker
-        open={faceIdxPicker}
-        onClose={() => setFaceIdxPicker(false)}
-        onIndex={onIndexFacesSelection}
-      />
-
-      {indexBusy && <IndexProgress busy={indexBusy} onCancel={cancelIndexing} canceling={indexCancel} />}
+      {indexBusy && <IndexProgress busy={indexBusy} onCancel={cancelIndexing} canceling={indexCancel}
+        next={facesQueued > 0 ? t("analysisPicker.facesNext", { count: facesQueued }) : undefined} />}
       {faceBusy && <IndexProgress busy={faceBusy} onCancel={cancelFaceIndexing} canceling={faceCancel} kindLabel={t("indexProgress.kindFaces")} />}
 
       <ProjectScopeSheet />
@@ -318,7 +323,7 @@ export function SearchPanel() {
               : t("searchPanel.emptyHint")}
           </p>
           {indexed === 0 && (
-            <Button size="sm" onClick={() => setPickerOpen(true)}>
+            <Button size="sm" onClick={() => setAnalysis({ shots: true, faces: false })}>
               <NetsuIcon name="search-index" className="size-3.5" /> {t("indexStatusBar.indexRushAria")}
             </Button>
           )}

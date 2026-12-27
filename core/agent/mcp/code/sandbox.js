@@ -17,8 +17,10 @@ const SLICE_MS = 3000;
 const GRACE_MS = 1000;
 /// Starting the thread and the interpreter, on a machine that may be busy encoding.
 const STARTUP_MS = 10000;
-/// Going through the result once the script has ended. A large one takes a fraction of a second.
-const SHAPE_MS = 5000;
+/// Going through the result once the script has ended. A large one takes a fraction of a second, and
+/// more than 5 s on a machine busy with other work.
+const SHAPE_MS = 15000;
+const SHAPE_LATE = 'late';
 
 /// Thrown by `call`, it ends the script, which cannot catch it. Nothing more is sent, and the calls
 /// already on their way are waited for. It is also how a result that cannot be given to the script
@@ -30,7 +32,7 @@ let threads = 0;
 
 /**
  * @typedef {Object} SandboxHost
- * @property {(tool:string, action:string, args:any, refusal?:string, stopped?:()=>boolean)=>Promise<any>} call
+ * @property {(tool:string, action:string, args:any, refusal?:string, stopped?:()=>boolean, waitMs?:number)=>Promise<any>} call
  *   performs one tool call; a rejection becomes an exception in the script, unless it is a Halt. With a
  *   `refusal`, the call must be refused for that reason, and its arguments are not given.
  *   Once `stopped()` is true, a call that has not left yet must not
@@ -43,7 +45,7 @@ let threads = 0;
 /**
  * @param {string} code  body of an async function
  * @param {SandboxHost} host
- * @param {{ signal?:AbortSignal, sliceMs?:number, computeMs?:number, concurrency?:number, shape?:{ whole:boolean } }} [opts]
+ * @param {{ signal?:AbortSignal, sliceMs?:number, computeMs?:number, concurrency?:number, shapeMs?:number, shape?:{ whole:boolean }, jobs?:import('./jobs').JobSpec | null }} [opts]
  *   `shape`: gives what to send of the result as `shaped` (see shape.js), instead of `json`
  * @returns {Promise<SandboxOutcome>}
  */
@@ -62,7 +64,7 @@ function runScript(code, host, opts = {}) {
 
   return new Promise((resolve) => {
     const worker = new Worker(path.join(__dirname, 'interpreter.js'), {
-      workerData: { code, store: host.store || '{}', sliceMs, concurrency, shape: opts.shape },
+      workerData: { code, store: host.store || '{}', sliceMs, concurrency, shape: opts.shape, jobs: JSON.stringify(opts.jobs || null) },
       resourceLimits: { maxOldGenerationSizeMb: 256 },
       env: {},
       // Stdout carries the MCP protocol: nothing this thread prints may reach it.
@@ -111,6 +113,7 @@ function runScript(code, host, opts = {}) {
     const fail = (/** @type {string} */ error) => {
       if (ended) return;
       if (halted) settleHalt({ shown: [], ...queued() });
+      else if (returned && error === SHAPE_LATE) finish({ ...returned, ok: false, error: `the script ran to its end, but reading its result took more than ${(opts.shapeMs || SHAPE_MS) / 1000} s (the machine may be busy): return less. Its calls are not lost with it` });
       else if (returned) finish({ ...returned, ok: false, error: 'the script ran to its end, but its result is too complex to be read: return less' });
       else finish({ ok: false, error, shown: [], ...queued() });
     };
@@ -159,7 +162,7 @@ function runScript(code, host, opts = {}) {
     const carryOut = async (/** @type {any} */ m) => {
       const tooLong = m.args.length > MAX_ARGS_CHARS ? 'its arguments are too large' : '';
       const refusal = m.refusal || tooLong || undefined;
-      return host.call(m.tool, m.action, refusal ? {} : JSON.parse(m.args), refusal, () => ended || !!halted);
+      return host.call(m.tool, m.action, refusal ? {} : JSON.parse(m.args), refusal, () => ended || !!halted, Number(m.waitMs) || 0);
     };
 
     worker.on('message', (m) => {
@@ -185,7 +188,7 @@ function runScript(code, host, opts = {}) {
         if (halted || returned) return;
         clearTimeout(watchdog);
         returned = m.outcome;
-        watchdog = setTimeout(() => fail(''), SHAPE_MS);
+        watchdog = setTimeout(() => fail(SHAPE_LATE), opts.shapeMs || SHAPE_MS);
       } else if (m.type === 'end') {
         if (halted) settleHalt(m.outcome);
         else finish(m.outcome);

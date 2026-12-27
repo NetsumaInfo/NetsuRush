@@ -157,7 +157,7 @@ export function RushGrid() {
         <div className="flex-1" />
         {all.length > 0 && (
           <Tooltip>
-            <TooltipTrigger render={<Button variant={selectMode ? "default" : "outline"} size="icon-sm" onClick={() => (selectMode ? exitSelect() : setSelectMode(true))} aria-label={t("rushGrid.select")} />}>
+            <TooltipTrigger render={<Button variant={selectMode ? "default" : "outline"} size="icon-sm" onClick={() => (selectMode ? exitSelect() : setSelectMode(true))} aria-pressed={selectMode} aria-label={selectMode ? t("rushGrid.exitSelect") : t("rushGrid.selectBatch")} />}>
               <NetsuIcon name="task-list" className="size-4" />
             </TooltipTrigger>
             <TooltipContent>{selectMode ? t("rushGrid.exitSelect") : t("rushGrid.selectBatch")}</TooltipContent>

@@ -6,6 +6,8 @@
     "duplicate": "Duplicate",
     "duplicateProfile": "Duplicate profile",
     "deleteProfile": "Delete profile",
+    "confirmDelete": "Delete profile \"{{name}}\"?",
+    "confirmDeleteBody": "Its settings are lost.",
     "cardButton": "Thumbnail button",
     "menuLabel": "Export profile"
   },

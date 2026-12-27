@@ -62,7 +62,7 @@ export function BatchDetectBar({ total, count, model, setModel, presetIdx, setPr
       {removeCount > 0 && (
         <Tooltip>
           <TooltipTrigger render={
-            <Button variant="outline" size="sm" disabled={busy} onClick={onRemove}
+            <Button variant="outline" size="sm" disabled={busy} onClick={onRemove} aria-label={t("library.removeManyFromLibrary", { count: removeCount })}
               className="border-destructive/40 text-destructive hover:text-destructive" />
           }>
             <NetsuIcon name="cut-delete" className="size-4" /> {removeCount}

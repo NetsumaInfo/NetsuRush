@@ -56,11 +56,11 @@ export const calloutSpec = createReactBlockSpec(
           </span>
           <div ref={contentRef} className="min-w-0 flex-1 py-0.5" />
           {/* Menu couleur / préréglage (au survol) */}
-          <div contentEditable={false} className="absolute right-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+          <div contentEditable={false} className="absolute right-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
             <Tooltip>
               <TooltipTrigger render={
                 <DropdownMenu>
-                  <DropdownMenuTrigger render={<button type="button" className="rounded p-1 opacity-70 hover:bg-foreground/10 hover:opacity-100"><NetsuIcon name="palette" className="size-3.5" /></button>} />
+                  <DropdownMenuTrigger render={<button type="button" aria-label={i18n.t("notebook:callout.style")} className="rounded p-1 opacity-70 hover:bg-foreground/10 hover:opacity-100"><NetsuIcon name="palette" className="size-3.5" /></button>} />
                   <DropdownMenuContent align="end">
                     <DropdownMenuGroup>
                       <DropdownMenuLabel>{i18n.t("notebook:callout.presets")}</DropdownMenuLabel>

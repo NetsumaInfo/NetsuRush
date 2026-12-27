@@ -165,6 +165,14 @@ _MESSAGES = {
         "指定したキャラクター全員が映るショットはありません。",
         "没有同时包含所有指定角色的镜头。",
     ),
+    "no_face_match": (
+        "Ce visage n'est reconnu dans aucun autre plan indexé. Essaie un autre visage du même personnage.",
+        "This face isn't recognized in any other indexed shot. Try another face of the same character.",
+        "Esta cara no se reconoce en ningún otro plano indexado. Prueba con otra cara del mismo personaje.",
+        "Dieses Gesicht wird in keinem anderen indizierten Shot erkannt. Versuch ein anderes Gesicht derselben Figur.",
+        "この顔はインデックス済みのほかのショットで認識されませんでした。同じキャラクターの別の顔を試してください。",
+        "在其他已索引的镜头中都没有识别出这张脸。请换同一角色的另一张脸试试。",
+    ),
     "partial_character_overlap": (
         "Aucun plan ne réunit les {total} personnages cités : voici ceux qui en réunissent {found}.",
         "No shot has all {total} characters you named. Showing shots with {found} of them.",

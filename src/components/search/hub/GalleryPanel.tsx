@@ -1,4 +1,5 @@
-import { memo, useState } from "react";
+import { memo, useContext, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { useShallow } from "zustand/react/shallow";
@@ -19,6 +20,7 @@ import {
 import { FaceModelsBanner } from "@/components/search/FaceModelsBanner";
 import { cn } from "@/lib/utils";
 import { SelectToggle } from "@/components/common/selectable";
+import { HubActionsSlot } from "@/components/search/hub/actionsSlot";
 
 const faceKey = (f: GalleryFace) => `${f.ref.file_path}#${f.ref.scene_index}#${f.ref.face_index}#${f.domain}`;
 const toRef = (f: GalleryFace): CharRef => ({
@@ -28,15 +30,17 @@ const toRef = (f: GalleryFace): CharRef => ({
 
 // Carte d'un visage détecté. Clic = chercher (ou (dé)cocher si une sélection est en cours). La case
 // (coin) est le point d'entrée du mode multi : cocher une carte fait apparaître les cases partout.
-function GalleryCardImpl({ f, anySel, selected, onSearch, onToggle, onCreateOne, onAddTo }: {
+function GalleryCardImpl({ f, anySel, selected, onSearch, onAddToSearch, onToggle, onCreateOne, onAddTo }: {
   f: GalleryFace; anySel: boolean; selected: boolean;
-  onSearch: () => void; onToggle: () => void; onCreateOne: () => void; onAddTo: (charId: number) => void;
+  onSearch: () => void; onAddToSearch: () => void; onToggle: () => void; onCreateOne: () => void; onAddTo: (charId: number) => void;
 }) {
   const { t } = useTranslation("search");
   const characters = useApp((s) => s.characters);
   return (
     <ContextMenu>
-      <ContextMenuTrigger>
+      {/* The select toggle is a SIBLING of the card button: a button inside a button is invalid HTML
+          (React warned on every card) and the browser may hand the inner click to the outer one. */}
+      <ContextMenuTrigger render={<div className="group relative" />}>
         <Button variant="ghost" type="button"
           onClick={anySel ? onToggle : onSearch}
           className={cn("h-auto justify-start whitespace-normal text-left font-normal border-0 p-0 gap-0 rounded-none hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", 
@@ -55,15 +59,16 @@ function GalleryCardImpl({ f, anySel, selected, onSearch, onToggle, onCreateOne,
               {f.domain === "anime" ? t("domain.anime") : t("domain.real")}
             </span>
           )}
-          <SelectToggle
-            selected={selected}
-            onToggle={onToggle}
-            className={cn("left-1 top-1 right-auto", anySel && !selected && "opacity-100")}
-          />
         </Button>
+        <SelectToggle
+          selected={selected}
+          onToggle={onToggle}
+          className={cn("left-1 top-1 right-auto", anySel && !selected && "opacity-100")}
+        />
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuItem onClick={onSearch}><NetsuIcon name="search" /> {t("galleryPanel.card.search")}</ContextMenuItem>
+        <ContextMenuItem onClick={onAddToSearch}><NetsuIcon name="search-add-ref" /> {t("galleryPanel.card.addToSearch")}</ContextMenuItem>
         <ContextMenuItem onClick={onToggle}><NetsuIcon name="check" /> {selected ? t("galleryPanel.card.deselect") : t("galleryPanel.card.select")}</ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={onCreateOne}><NetsuIcon name="user-plus" /> {t("galleryPanel.card.newCharacter")}</ContextMenuItem>
@@ -97,12 +102,13 @@ const GalleryCard = memo(GalleryCardImpl, (a, b) =>
 export function GalleryPanel() {
   const { t } = useTranslation(["search", "common"]);
   const { faceGallery, faceGalleryLoading, searchByIndexedFace, refreshFaceGallery, closeFaceHub, openFacePicker,
-    characters, createCharacterFromFaces, addFacesToCharacter, addSampleToCharacter } =
+    characters, createCharacterFromFaces, addFacesToCharacter, addSampleToCharacter, faceHubAddPin } =
     useApp(useShallow((s) => ({
       faceGallery: s.faceGallery, faceGalleryLoading: s.faceGalleryLoading, searchByIndexedFace: s.searchByIndexedFace,
       refreshFaceGallery: s.refreshFaceGallery, closeFaceHub: s.closeFaceHub, openFacePicker: s.openFacePicker,
       characters: s.characters, createCharacterFromFaces: s.createCharacterFromFaces,
       addFacesToCharacter: s.addFacesToCharacter, addSampleToCharacter: s.addSampleToCharacter,
+      faceHubAddPin: s.faceHubAddPin,
     })));
 
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -130,9 +136,7 @@ export function GalleryPanel() {
     finally { setBusy(false); clearSel(); }
   }
 
-  return (
-    <div className="flex h-full flex-col gap-3">
-      {/* Barre : icônes au repos ; en sélection → Créer / Ajouter à… / fermer, sur la même ligne. */}
+  const bar = (
       <div className="flex h-8 items-center gap-1.5">
         {anySel ? (
           <>
@@ -169,6 +173,12 @@ export function GalleryPanel() {
           </>
         )}
       </div>
+  );
+  const slot = useContext(HubActionsSlot);
+
+  return (
+    <div className="flex h-full flex-col gap-3">
+      {slot ? createPortal(bar, slot) : bar}
 
       <FaceModelsBanner />
 
@@ -184,7 +194,8 @@ export function GalleryPanel() {
           <div className="grid gap-2.5 p-0.5 [grid-template-columns:repeat(auto-fill,minmax(120px,1fr))]">
             {gallery.map((f) => (
               <GalleryCard key={faceKey(f)} f={f} anySel={anySel} selected={sel.has(faceKey(f))}
-                onSearch={() => searchByIndexedFace(f.ref)}
+                onSearch={() => searchByIndexedFace(f.ref, f.thumb, faceHubAddPin)}
+                onAddToSearch={() => searchByIndexedFace(f.ref, f.thumb, true)}
                 onToggle={() => toggle(f)}
                 onCreateOne={() => askName([toRef(f)])}
                 onAddTo={(charId) => void addSampleToCharacter(charId, toRef(f))} />

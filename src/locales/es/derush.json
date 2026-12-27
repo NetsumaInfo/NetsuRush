@@ -342,6 +342,7 @@
   },
   "timelineLive": {
     "readFailed": "error de lectura",
+    "loadFailed": "No se pudo leer esta timeline.",
     "offlineTitle": "Resolve no conectado",
     "offlineHint": "Abre un proyecto y una timeline en DaVinci Resolve para explorar aquí sus planos.",
     "offlineCache": "sin conexión · caché",

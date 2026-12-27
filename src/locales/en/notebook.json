@@ -107,7 +107,9 @@
     "confirmAll": "Delete everything permanently?",
     "cancel": "Cancel",
     "deleteAll": "Delete all",
-    "emptyTrash": "Empty trash"
+    "emptyTrash": "Empty trash",
+    "confirmOne": "Delete \"{{title}}\" permanently?",
+    "deleteOne": "Delete"
   },
   "tree": {
     "deletedSubpage": "Deleted subpage",

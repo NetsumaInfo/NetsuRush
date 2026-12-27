@@ -84,7 +84,7 @@ export function TransferHostPicker({
         <Tooltip>
           <TooltipTrigger
             render={
-              <Button variant="outline" size="icon" onClick={swap} disabled={disabled || !swappable} className="size-10">
+              <Button variant="outline" size="icon" onClick={swap} disabled={disabled || !swappable} className="size-10" aria-label={t(swappable ? "picker.swap" : "picker.swapUnavailable")}>
                 <NetsuIcon name="swap" className="size-4" />
               </Button>
             }

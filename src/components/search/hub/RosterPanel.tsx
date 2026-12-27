@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { useShallow } from "zustand/react/shallow";
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import { selectionRing, SelectToggle } from "@/components/common/selectable";
+import { HubActionsSlot } from "@/components/search/hub/actionsSlot";
 
 interface Draft { name: string; notes: string; tags: string; color: string; }
 const EMPTY: Draft = { name: "", notes: "", tags: "", color: "" };
@@ -258,9 +260,7 @@ export function RosterPanel() {
 
   const target = characters.find((c) => sel.has(c.id));   // cible de fusion = 1er sélectionné dans l'ordre
 
-  return (
-    <div className="flex h-full flex-col gap-3">
-      {/* Barre unique : morphe en mode sélection (fusion inline, rien ne descend). */}
+  const bar = (
       <div className="flex h-8 items-center gap-1.5">
         {selecting ? (
           <>
@@ -304,6 +304,12 @@ export function RosterPanel() {
           </>
         )}
       </div>
+  );
+  const slot = useContext(HubActionsSlot);
+
+  return (
+    <div className="flex h-full flex-col gap-3">
+      {slot ? createPortal(bar, slot) : bar}
 
       <FaceModelsBanner />
 

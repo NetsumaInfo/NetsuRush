@@ -121,7 +121,9 @@
     "confirmAll": "Tout supprimer définitivement ?",
     "cancel": "Annuler",
     "deleteAll": "Tout supprimer",
-    "emptyTrash": "Vider la corbeille"
+    "emptyTrash": "Vider la corbeille",
+    "confirmOne": "Supprimer « {{title}} » définitivement ?",
+    "deleteOne": "Supprimer"
   },
   "slash": {
     "groups": {

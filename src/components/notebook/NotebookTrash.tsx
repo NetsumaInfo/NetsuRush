@@ -20,9 +20,10 @@ export function NotebookTrash({ open, onOpenChange }: { open: boolean; onOpenCha
     emptyTrash: s.nbEmptyTrash,
   })));
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) { setConfirmEmpty(false); void loadTrash(); }
+    if (open) { setConfirmEmpty(false); setConfirmId(null); void loadTrash(); }
   }, [open, loadTrash]);
 
   return (
@@ -47,26 +48,40 @@ export function NotebookTrash({ open, onOpenChange }: { open: boolean; onOpenCha
                 {p.icon ? renderPageIcon(p.icon, "size-3.5", "text-sm") : <NetsuIcon name="file-text" className="size-3.5 text-muted-foreground" />}
               </span>
               <span className="min-w-0 flex-1 truncate text-sm">{p.title || t("panel.untitled")}</span>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button size="sm" variant="ghost" onClick={() => void restorePage(p.id)}>
-                      <NetsuIcon name="undo" className="size-3.5" /> {t("trash.restore")}
-                    </Button>
-                  }
-                />
-                <TooltipContent>{t("trash.restoreWithChildren")}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button size="sm" variant="ghost" onClick={() => void purgePage(p.id)} className="text-destructive">
-                      <NetsuIcon name="close" className="size-3.5" />
-                    </Button>
-                  }
-                />
-                <TooltipContent>{t("trash.deleteForever")}</TooltipContent>
-              </Tooltip>
+              {confirmId === p.id ? (
+                <>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {t("trash.confirmOne", { title: p.title || t("panel.untitled") })}
+                  </span>
+                  <Button size="sm" variant="outline" onClick={() => setConfirmId(null)}>{t("trash.cancel")}</Button>
+                  <Button size="sm" variant="destructive" onClick={() => { void purgePage(p.id); setConfirmId(null); }}>
+                    <NetsuIcon name="trash" className="size-3.5" /> {t("trash.deleteOne")}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button size="sm" variant="ghost" onClick={() => void restorePage(p.id)}>
+                          <NetsuIcon name="undo" className="size-3.5" /> {t("trash.restore")}
+                        </Button>
+                      }
+                    />
+                    <TooltipContent>{t("trash.restoreWithChildren")}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button size="sm" variant="ghost" onClick={() => setConfirmId(p.id)} className="text-destructive" aria-label={t("trash.deleteForever")}>
+                          <NetsuIcon name="trash" className="size-3.5" />
+                        </Button>
+                      }
+                    />
+                    <TooltipContent>{t("trash.deleteForever")}</TooltipContent>
+                  </Tooltip>
+                </>
+              )}
             </div>
           ))}
         </div>

@@ -42,6 +42,7 @@ export function CutTimelineView() {
   const activeHost = useApp((s) => s.activeHost);
   const [timelines, setTimelines] = useState<TimelineEntry[] | null>(null);
   const [listErr, setListErr] = useState<string | null>(null);
+  const [listTick, setListTick] = useState(0);
   const [thumbs, setThumbs] = useState<Map<string, Thumb>>(new Map());
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
@@ -77,12 +78,13 @@ export function CutTimelineView() {
         if (!alive) return;
         if (!r.ok) { setListErr(r.error || t("shared.failed")); setTimelines([]); return; }
         const sorted = [...r.timelines].sort((a: TimelineEntry, b: TimelineEntry) => (b.current ? 1 : 0) - (a.current ? 1 : 0));
+        setListErr(null);
         setTimelines(sorted);
         setSel((prev) => { const keep = new Set([...prev].filter((n) => sorted.some((t: TimelineEntry) => t.name === n))); return keep.size ? keep : (r.current ? new Set([r.current]) : new Set()); });
       },
     );
     return () => { alive = false; };
-  }, [adobe.active, timelinesEpoch, t]);
+  }, [adobe.active, timelinesEpoch, listTick, t]);
 
   // Vignettes des timelines (1er plan source) : cache peint d'abord, puis chargées + streamées
   // (remplissage progressif). Côté Adobe, la vignette est la 1re frame lue dans le snapshot.
@@ -262,7 +264,7 @@ export function CutTimelineView() {
         <Card className={cn(SELECTION_BAR_CLASS, "items-center gap-1.5 overflow-x-auto")}>
           {/* Sélection : icône bascule + compteur court + vider */}
           <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={allSelected ? clearSel : selectAll} disabled={busy || !visible.length} className="shrink-0" />}>
+            <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={allSelected ? clearSel : selectAll} disabled={busy || !visible.length} className="shrink-0" aria-label={allSelected ? t("shared.deselectAll") : t("shared.selectAll")} />}>
               <NetsuIcon name="cut-select" on={allSelected} className="size-4" />
             </TooltipTrigger>
             <TooltipContent>{allSelected ? t("shared.deselectAll") : t("shared.selectAll")}</TooltipContent>
@@ -275,7 +277,7 @@ export function CutTimelineView() {
           </Tooltip>
           {sel.size > 0 && !allSelected && (
             <Tooltip>
-              <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={clearSel} disabled={busy} className="shrink-0" />}>
+              <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={clearSel} disabled={busy} className="shrink-0" aria-label={t("shared.deselectAll")} />}>
                 <NetsuIcon name="close" className="size-4" />
               </TooltipTrigger>
               <TooltipContent>{t("shared.deselectAll")}</TooltipContent>
@@ -297,13 +299,13 @@ export function CutTimelineView() {
           {!adobe.active && (
           <ToggleGroup value={[mode]} onValueChange={(v) => { const m = v[0] as "new" | "replace" | undefined; if (m) setMode(m); }} disabled={busy} spacing={0} variant="outline" size="sm" className="shrink-0">
             <Tooltip>
-              <TooltipTrigger render={<ToggleGroupItem value="new" className="px-2 text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary" />}>
+              <TooltipTrigger render={<ToggleGroupItem value="new" aria-label={t("cutTimeline.modeNewTip")} className="px-2 text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary" />}>
                 <NetsuIcon name="film" className="size-3.5" />
               </TooltipTrigger>
               <TooltipContent>{t("cutTimeline.modeNewTip")}</TooltipContent>
             </Tooltip>
             <Tooltip>
-              <TooltipTrigger render={<ToggleGroupItem value="replace" className="px-2 text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary" />}>
+              <TooltipTrigger render={<ToggleGroupItem value="replace" aria-label={t("cutTimeline.modeReplaceTip")} className="px-2 text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary" />}>
                 <NetsuIcon name="repeat" className="size-3.5" />
               </TooltipTrigger>
               <TooltipContent>{t("cutTimeline.modeReplaceTip")}</TooltipContent>
@@ -321,7 +323,7 @@ export function CutTimelineView() {
             <>
               {single && (
                 <Tooltip>
-                  <TooltipTrigger render={<Button variant="outline" size="icon-sm" onClick={startEdit} disabled={busy} className="shrink-0" />}>
+                  <TooltipTrigger render={<Button variant="outline" size="icon-sm" onClick={startEdit} disabled={busy} className="shrink-0" aria-label={t("cutTimeline.editTip")} />}>
                     {analyzing ? <Spinner className="size-4" /> : <NetsuIcon name="edit" className="size-4" />}
                   </TooltipTrigger>
                   <TooltipContent>{t("cutTimeline.editTip")}</TooltipContent>
@@ -366,11 +368,19 @@ export function CutTimelineView() {
             {Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="aspect-video rounded-lg" />)}
           </div>
         ) : empty ? (
-          <p className="py-10 text-center text-xs text-amber-500">{listErr || t("cutTimeline.noneInProject")}</p>
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <p role={listErr ? "alert" : undefined} className="text-xs text-amber-500">{listErr || t("cutTimeline.noneInProject")}</p>
+            {!adobe.active && (
+              <Button variant="outline" size="sm" onClick={() => setListTick((n) => n + 1)}>
+                <NetsuIcon name="refresh" className="size-4" /> {t("common:action.retry")}
+              </Button>
+            )}
+          </div>
         ) : visible.length === 0 ? (
           <p className="py-10 text-center text-xs text-muted-foreground">{t("shared.noTimelineFor", { q: query })}</p>
         ) : (
-          <TimelineFolders timelines={visible} bins={treeMode ? bins : new Map()} thumbs={shotThumbs} sortDir={sortDir} selected={sel} onToggle={toggle} busy={busy} />
+          <TimelineFolders timelines={visible} bins={treeMode ? bins : new Map()} thumbs={shotThumbs} sortDir={sortDir} selected={sel} onToggle={toggle}
+            onRange={(names) => setSel((s) => new Set([...s, ...names]))} busy={busy} />
         )}
       </div>
     </div>

@@ -31,7 +31,7 @@ from nrsearch.characters import (
 )
 from nrsearch.faces import (
     cmd_face_detect, cmd_face_engines, cmd_face_gallery, cmd_face_index, cmd_face_indexed,
-    cmd_face_search, cmd_face_status,
+    cmd_face_search, cmd_face_status, cmd_face_warm,
 )
 from nrsearch.edits import cmd_clear_scenes, cmd_face_label, cmd_forget, cmd_set_scenes
 from nrsearch.index import cmd_index
@@ -57,6 +57,8 @@ def _dispatch(cmd, req):
         return cmd_face_status(req.get("file_paths") if "file_paths" in req else None)
     if cmd == "face-engines":
         return cmd_face_engines()
+    if cmd == "face-warm":
+        return cmd_face_warm()
     if cmd == "face-indexed":
         return cmd_face_indexed()
     if cmd == "face-gallery":

@@ -385,7 +385,8 @@
       "detail": "用几个字说说是什么事。",
       "tooLarge": "有文件超过 {{size}} MB。"
     },
-    "noWebhook": "发送已停用：未配置通道。请在 nr.config.json 中设置 <c1>bugWebhook</c1>，或部署 Convex 中继（<c2>VITE_CONVEX_SITE_URL</c2>）。",
+    "noWebhook": "此版本无法发送。请通过 Discord 联系我们。",
+    "noWebhookDev": "发送已停用：未配置通道。请在 nr.config.json 中设置 <c1>bugWebhook</c1>，或部署 Convex 中继（<c2>VITE_CONVEX_SITE_URL</c2>）。",
     "descriptionOther": "详细说说",
     "descriptionOtherPlaceholder": "你的问题，或者想告诉我们的事…",
     "files": {

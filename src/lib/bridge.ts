@@ -907,6 +907,7 @@ export interface SearchOpts {
   aesthetic?: boolean;     // attache un score netteté/qualité par hit
   charId?: number;         // filtre personnage (compat) : un seul perso
   charIds?: number[];      // mentions @perso : restreint au pool de plans de CES persos (intersection)
+  faceRefs?: { file_path: string; scene_index: number; face_index: number }[];   // indexed faces: same narrowing as charIds
   filePaths?: string[];    // périmètre projet ; absent = tous les rush indexés
   motion?: MotionFilter;   // keeps shots that move this way (needs motion tags from indexing)
   skipEdgesSec?: number;   // leaves out shots in the first/last N seconds of each rush (opening/ending)
@@ -2748,6 +2749,8 @@ export interface NrApi {
   // Nb d'indexations à lancer en parallèle selon la VRAM libre (1 = séquentiel). Pour le mode parallèle.
   indexConcurrency(): Promise<number>;
   warmSearchIndex(): Promise<{ ok: boolean; count?: number; backend?: string | null; error?: string | null }>;
+  /** Loads the face engines on the daemon a face pass starts on. */
+  warmFaceEngines(): Promise<{ ok: boolean; engines?: string[]; error?: string | null }>;
   runSearch(opts: SearchOpts): Promise<SearchResult>;
   dedup(opts: { scenes?: SceneKey[]; filePath?: string; threshold?: number }): Promise<DedupResult>;
   cluster(opts: { scenes?: SceneKey[]; filePath?: string; k?: number }): Promise<ClusterResult>;
@@ -3387,6 +3390,7 @@ const mock: NrApi = {
   indexClip: async () => ({ ok: false, error: i18n.t("common:mock.resolveUnavailable") }),
   indexConcurrency: async () => 1,
   warmSearchIndex: async () => ({ ok: true, count: 0 }),
+  warmFaceEngines: async () => ({ ok: true, engines: [] }),
   runSearch: async () => ({ hits: [] }),
   dedup: async () => ({ groups: [] }),
   cluster: async () => ({ clusters: [] }),

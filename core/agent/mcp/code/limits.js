@@ -8,6 +8,8 @@
 module.exports = {
   /// Calls of one script, those refused before they leave included.
   MAX_CALLS: 1000,
+  /// The wait before one look at a long job. It counts as a call, and in the script's whole time.
+  MAX_WAIT_MS: 30000,
   /// Calls of one script on their way at the same time.
   CONCURRENCY: 6,
   MAX_NAME_CHARS: 200,
@@ -22,6 +24,11 @@ module.exports = {
   /// Scripts running at the same time: for one mode, and in this process. Each has its own thread.
   MAX_SCRIPTS: 10,
   MAX_ALL_SCRIPTS: 30,
+
+  /// The tools an app lists over MCP, far above what the apps list.
+  MAX_TOOLS: 5000,
+  MAX_TOOL_PAGES: 200,
+  MAX_TOOLS_CHARS: 16e6,
 
   /// What the model reads.
   MAX_RESULT_CHARS: 40000,

@@ -1,6 +1,6 @@
 {
   "app": {
-    "modulePreparing": "Module en cours de préparation — bientôt disponible."
+    "modulePreparing": "Rien à afficher ici."
   },
   "nav": {
     "derush": "NetsuCut",
@@ -74,8 +74,10 @@
     "aria_other": "{{count}} erreurs — ouvrir la console"
   },
   "errorBoundary": {
-    "title": "NetsuRush a planté au rendu",
-    "reload": "Recharger"
+    "title": "L'affichage a planté",
+    "reload": "Recharger",
+    "body": "Recharger règle le plus souvent le problème. Tu peux aussi nous envoyer un rapport.",
+    "details": "Détails techniques"
   },
   "emoji": {
     "search": "Rechercher un emoji…",

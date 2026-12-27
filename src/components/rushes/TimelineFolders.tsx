@@ -1,13 +1,14 @@
 // Navigateur de timelines façon Media Pool (PARTAGÉ par la page « Timeline » et Timeline Live) :
 // dossiers (bins) repliables imbriqués + grille de vignettes compactes, comme le Media Pool de Resolve.
 // Deux modes : `onOpen` (clic ouvre) OU `selected`+`onToggle` (multi-sélection à cases).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { Badge } from "@/components/ui/badge";
 import { cn, thumbTime, uiLocale } from "@/lib/utils";
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from "@/components/ui/context-menu";
+import { type ToggleMods } from "@/components/collections/gridSelection";
 import { LazyThumb } from "./LazyThumb";
 import { warmGenerateThumbs, warmResolveThumbs } from "@/lib/thumbCache";
 
@@ -18,7 +19,7 @@ type TLNode = { path: string; name: string; children: TLNode[]; items: TLItem[] 
 function countAll(n: TLNode): number { return n.items.length + n.children.reduce((s, c) => s + countAll(c), 0); }
 
 export function TimelineFolders({
-  timelines, bins, thumbs, sortDir = "az", onOpen, selected, onToggle, busy,
+  timelines, bins, thumbs, sortDir = "az", onOpen, selected, onToggle, onRange, busy,
 }: {
   timelines: TLItem[];
   bins: Map<string, string>;
@@ -26,7 +27,11 @@ export function TimelineFolders({
   sortDir?: "az" | "za";
   onOpen?: (name: string) => void;
   selected?: Set<string>;
-  onToggle?: (name: string) => void;
+  // `mods`: Ctrl/Cmd+click toggles like a plain click; Shift+click with `onRange` set hands the
+  // timelines between the anchor and the click to `onRange` instead (without it, Shift acts as a click).
+  onToggle?: (name: string, mods?: ToggleMods) => void;
+  // Names of the timelines to ADD to the selection for a Shift+click range, in the order shown.
+  onRange?: (names: string[]) => void;
   busy?: boolean;
 }) {
   const { t: tr } = useTranslation("derush");
@@ -52,6 +57,32 @@ export function TimelineFolders({
     return root;
   }, [timelines, bins]);
 
+  // Display order (folders first, then each folder's own timelines; collapsed folders are skipped),
+  // the order a Shift+click range follows. Last click without Shift = the anchor.
+  const anchorRef = useRef<string | null>(null);
+  const shownOrder = useMemo(() => {
+    const out: string[] = [];
+    const walk = (node: TLNode) => {
+      if (node.path !== "" && collapsed.has(node.path)) return;
+      for (const c of [...node.children].sort((a, b) => cmp(a.name, b.name))) walk(c);
+      for (const it of [...node.items].sort((a, b) => cmp(a.name, b.name))) out.push(it.name);
+    };
+    walk(tree);
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree, collapsed, sortDir]);
+  const pick = (name: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+    if (!onToggle) { onOpen?.(name); return; }
+    const from = anchorRef.current ? shownOrder.indexOf(anchorRef.current) : -1;
+    const to = shownOrder.indexOf(name);
+    if (e.shiftKey && onRange && from >= 0 && to >= 0) {
+      onRange(shownOrder.slice(Math.min(from, to), Math.max(from, to) + 1));
+      return;
+    }
+    anchorRef.current = name;
+    onToggle(name, { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+  };
+
   useEffect(() => {
     const items = [...thumbs.values()].map((thumb) => ({ path: thumb.path, time: thumbTime(thumb.in) }));
     if (!items.length) return;
@@ -68,7 +99,8 @@ export function TimelineFolders({
           <Button variant="ghost"
             type="button"
             disabled={busy}
-            onClick={() => (onToggle ? onToggle(t.name) : onOpen?.(t.name))}
+            aria-pressed={onToggle ? on : undefined}
+            onClick={(e) => pick(t.name, e)}
             className={cn("h-auto justify-start whitespace-normal text-left font-normal border-0 p-0 gap-0 rounded-none hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", 
               "group relative flex flex-col overflow-hidden rounded-lg border text-left transition-all disabled:opacity-60",
               on ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/50 hover:-translate-y-0.5",

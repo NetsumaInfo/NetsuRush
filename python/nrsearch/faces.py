@@ -7,7 +7,9 @@ La recherche embed les visages de référence par domaine puis score chaque lign
 domaine (max sur les réfs), scores CALIBRÉS 0..1 (0.5 = seuil officiel du moteur)
 → même échelle que la recherche normale. Voir faceengines.py pour les moteurs."""
 import base64
+import hashlib
 import json
+import sqlite3
 import sys
 import time
 
@@ -611,6 +613,18 @@ def _cluster_gallery(con, file_paths=None):
     key = (sig, scope)
     if key in _GALLERY_CACHE:
         return _GALLERY_CACHE[key]
+    # The RAM memo died with every daemon restart, and reclustering a project's faces took 20 s
+    # measured, each time the Faces hub opened after a restart. The groups are kept on disk too,
+    # keyed the same way, without thumbnails (cmd_face_gallery reads those for the groups it shows).
+    disk_key = hashlib.sha1(json.dumps([sig, scope], default=str).encode("utf-8")).hexdigest()
+    try:
+        row = con.execute("SELECT data FROM face_gallery_cache_v1 WHERE key=?", (disk_key,)).fetchone()
+    except sqlite3.OperationalError:   # table not created yet
+        row = None
+    if row:
+        out = json.loads(row[0])
+        _remember_gallery(key, out)
+        return out
 
     out = []
     for domain, eng in engines().items():
@@ -625,14 +639,36 @@ def _cluster_gallery(con, file_paths=None):
         S = eng.score_matrix(feats)   # 1 seul passage modèle (vs 1 par graine avant)
         for members in _greedy_cluster_matrix(S):
             r = max((rows[m] for m in members), key=_face_area)
-            thumb = ("data:image/jpeg;base64," + base64.b64encode(r[4]).decode()) if r[4] else None
-            out.append({"domain": domain, "count": len(members), "thumb": thumb,
+            out.append({"domain": domain, "count": len(members),
                         "ref": {"file_path": r[0], "scene_index": r[1], "face_index": r[2], "domain": domain}})
     out.sort(key=lambda c: c["count"], reverse=True)
+    _remember_gallery(key, out)
+    try:
+        con.execute("CREATE TABLE IF NOT EXISTS face_gallery_cache_v1 "
+                    "(key TEXT PRIMARY KEY, data TEXT NOT NULL, created_at REAL NOT NULL)")
+        con.execute("INSERT OR REPLACE INTO face_gallery_cache_v1 VALUES (?,?,?)",
+                    (disk_key, json.dumps(out), time.time()))
+        # A changed face index makes every older entry unreachable: keep only the recent scopes.
+        con.execute("DELETE FROM face_gallery_cache_v1 WHERE key NOT IN "
+                    "(SELECT key FROM face_gallery_cache_v1 ORDER BY created_at DESC LIMIT ?)",
+                    (_GALLERY_CACHE_MAX * 2,))
+        con.commit()
+    except sqlite3.Error:   # a locked database only costs the next restart a recluster
+        pass
+    return out
+
+
+def _remember_gallery(key, out):
     if len(_GALLERY_CACHE) >= _GALLERY_CACHE_MAX:
         _GALLERY_CACHE.pop(next(iter(_GALLERY_CACHE)))   # plus ancienne portée mémoïsée
     _GALLERY_CACHE[key] = out
-    return out
+
+
+def _gallery_thumb(con, ref):
+    row = con.execute(
+        "SELECT thumb FROM face_embeddings_v2 WHERE file_path=? AND scene_index=? AND face_index=? AND domain=? LIMIT 1",
+        (ref["file_path"], ref["scene_index"], ref["face_index"], ref["domain"])).fetchone()
+    return ("data:image/jpeg;base64," + base64.b64encode(row[0]).decode()) if row and row[0] else None
 
 
 def cmd_face_gallery(req):
@@ -648,7 +684,8 @@ def cmd_face_gallery(req):
         groups = [c for c in _cluster_gallery(con, file_paths) if c["count"] >= min_size][:top_k]
         # étiquette (nom du perso) du plan représentatif — fraîche à chaque appel (clustering en cache)
         labels = _label_map(con, [(c["ref"]["file_path"], c["ref"]["scene_index"]) for c in groups])
-        faces = [dict(c, char=labels.get((c["ref"]["file_path"], c["ref"]["scene_index"]))) for c in groups]
+        faces = [dict(c, thumb=_gallery_thumb(con, c["ref"]),
+                      char=labels.get((c["ref"]["file_path"], c["ref"]["scene_index"]))) for c in groups]
         return {"faces": faces, "error": None}
     finally:
         con.close()
@@ -701,6 +738,23 @@ def cmd_face_engines():
     des modèles quand ils manquent. Ne charge rien de lourd (available() = test léger)."""
     engs = engines()
     return {"anime": "anime" in engs, "real": "real" in engs, "ready": bool(engs), "error": None}
+
+
+def cmd_face_warm():
+    """Load the face engines ahead of a face pass, while the user is still picking rushes.
+
+    Importing imgutils pulls torch, torchvision, transformers and sklearn: 10 s with a warm disk
+    cache, 72 s measured with a cold one, all of it spent after the click before this. Running one
+    dummy detection and embedding also builds the ONNX sessions, so the pass starts at its first shot."""
+    from PIL import Image
+    engs = engines()
+    warm = Image.new("RGB", (128, 128))
+    for eng in engs.values():
+        try:
+            eng.detect(warm); eng.embed(warm, None)
+        except Exception:  # noqa: BLE001
+            pass
+    return {"ok": True, "engines": sorted(engs), "error": None}
 
 
 def cmd_face_indexed():

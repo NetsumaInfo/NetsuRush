@@ -102,6 +102,11 @@
     "grid": "Raster",
     "compact": "Kompakt"
   },
+  "loadError": {
+    "collections": "Sammlungen konnten nicht geladen werden.",
+    "detail": "Dieser Ordner konnte nicht geladen werden.",
+    "retry": "Erneut versuchen"
+  },
   "detail": {
     "shotWord": "Shot",
     "removed": "„{{name}}“ entfernt – Strg+Z zum Rückgängigmachen.",

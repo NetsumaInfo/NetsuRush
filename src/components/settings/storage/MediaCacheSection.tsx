@@ -55,7 +55,7 @@ function KindRow({ kind, bytes, onPurge }: { kind: CacheKind; bytes: number; onP
       </div>
       {bytes > 0 && (
         <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={onPurge} />}>
+          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("storage.confirm.title")} onClick={onPurge} />}>
             <NetsuIcon name="trash" className="size-3.5" />
           </TooltipTrigger>
           <TooltipContent>{t("storage.confirm.title")}</TooltipContent>
@@ -214,13 +214,13 @@ export function MediaCacheSection() {
         )}
         <span className="flex-1" />
         <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={() => void s.reindex()} disabled={!!s.busy} />}>
+          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("settings:storage.reindex.hint")} onClick={() => void s.reindex()} disabled={!!s.busy} />}>
             <NetsuIcon name="wand" className="size-3.5" />
           </TooltipTrigger>
           <TooltipContent className="max-w-64">{t("settings:storage.reindex.hint")}</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={() => void s.load()} disabled={!!s.busy} />}>
+          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("settings:storage.refresh")} onClick={() => void s.load()} disabled={!!s.busy} />}>
             <NetsuIcon name="refresh" className="size-3.5" />
           </TooltipTrigger>
           <TooltipContent>{t("settings:storage.refresh")}</TooltipContent>

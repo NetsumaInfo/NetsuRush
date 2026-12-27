@@ -16,7 +16,8 @@ const STALL_QUIET_MS = 120_000;
 
 // Progression d'indexation : une ligne (ce qui se passe, quel fichier, où en est le lot, Arrêter)
 // puis la barre du fichier en cours, et une fine barre du lot quand il y a plusieurs rushs.
-export function IndexProgress({ busy, onCancel, canceling, kindLabel }: { busy: Busy; onCancel?: () => void; canceling?: boolean; kindLabel?: string }) {
+// `next` names the pass queued behind this one (the faces after the shots), so the user knows it will follow.
+export function IndexProgress({ busy, onCancel, canceling, kindLabel, next }: { busy: Busy; onCancel?: () => void; canceling?: boolean; kindLabel?: string; next?: string }) {
   const { t } = useTranslation("search");
   // Tic régulier → réévalue le blocage pendant l'indexation.
   const [, forceTick] = useState(0);
@@ -39,6 +40,7 @@ export function IndexProgress({ busy, onCancel, canceling, kindLabel }: { busy: 
           {stalled ? t("indexProgress.stalledShort") : label}
         </span>
         <span className="min-w-0 flex-1 truncate text-muted-foreground">{busy.file}</span>
+        {next && <span className="shrink-0 text-muted-foreground">{next}</span>}
         {busy.total > 1 && (
           <span className="shrink-0 tabular-nums text-muted-foreground">
             {t("indexProgress.countOf", { n: Math.min(busy.done + 1, busy.total), total: busy.total })}

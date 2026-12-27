@@ -342,6 +342,7 @@
   },
   "timelineLive": {
     "readFailed": "読み込みに失敗しました",
+    "loadFailed": "このタイムラインを読み込めませんでした。",
     "offlineTitle": "Resolve に接続していません",
     "offlineHint": "DaVinci Resolve でプロジェクトとタイムラインを開くと、ショットをここで見られます。",
     "offlineCache": "オフライン · キャッシュ",

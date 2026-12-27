@@ -34,12 +34,15 @@ import { patchSharedShot } from "@/lib/collab/collection/session";
 import { ShotInspector } from "./ShotInspector";
 import { CollectionSidePanel } from "./CollectionSidePanel";
 import { RangeSelectionProvider } from "./rangeSelection";
+import { LoadError } from "./LoadError";
+import { gridKeyHandler, nextSelection, type ToggleMods } from "./gridSelection";
 import {
   collectTags, sortShots, filterShots, labelColor, labelNameKey, loadShotSort, saveShotSort,
   EMPTY_FILTER, SORT_KEYS, SORT_LABELS, type CollSortKey, type ShotFilter,
 } from "./collectionShared";
 import { collabErrorText } from "@/lib/collab/errors";
 import { uiLocale } from "@/lib/utils";
+import { errorText } from "@/lib/errorText";
 
 // Sous cette largeur la vue passe en colonne (lecteur en tête, grille dessous) et la grille garde
 // toujours MIN_GRID_W : mêmes seuils que le Découpage, qui vit dans les mêmes contenants étroits
@@ -93,6 +96,8 @@ export function CollectionDetail({ id }: { id: string }) {
   // Seules les ERREURS restent affichées : elles décrivent un état à corriger. Les retours de
   // réussite passent par une pastille qui s'efface d'elle-même (cf. `toast`).
   const [error, setError] = useState<string | null>(null);
+  // A failed load with nothing to show: the grid says so (and offers a retry) instead of "empty folder".
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [sidePanel, setSidePanel] = useState<boolean>(() => typeof localStorage !== "undefined" && localStorage.getItem("nr.coll.side") === "1");
   const toggleSide = (v: boolean) => { setSidePanel(v); try { localStorage.setItem("nr.coll.side", v ? "1" : "0"); } catch { /* noop */ } };
   const [archiving, setArchiving] = useState(false);
@@ -150,6 +155,7 @@ export function CollectionDetail({ id }: { id: string }) {
 
   async function reload() {
     if (!collectionCache.has(id)) setLoading(true);   // cached: keep showing it, refresh silently
+    setLoadError(null);
     try {
       const c = await nr.collections?.load(id);
       if (c) cacheCollection(c); else collectionCache.delete(id);
@@ -158,9 +164,12 @@ export function CollectionDetail({ id }: { id: string }) {
       // lui la préchauffe générait une image que la carte ne demanderait jamais, et chaque plan de
       // moins de 1,25 s repartait sur son propre RPC.
       if (c?.shots?.length && !c.collaboration?.projectId) grid.warmThumbs(c.shots.map((s) => ({ path: s.path, in: s.in, out: s.out, inFrame: s.inFrame, fps: s.fps })));
+    } catch (e) {
+      // Content already on screen stays (the footer carries the cause); with none, the grid shows the failure.
+      if (collectionCache.has(id)) setError(errorText(e)); else setLoadError(errorText(e));
     } finally { setLoading(false); }
   }
-  useEffect(() => { void reload(); void loadCollectionTags(); setColl(collectionCache.get(id) ?? null); setLoading(!collectionCache.has(id)); setSel(new Set()); setFilter(EMPTY_FILTER); /* eslint-disable-next-line */ }, [id]);
+  useEffect(() => { void reload(); void loadCollectionTags(); setColl(collectionCache.get(id) ?? null); setLoading(!collectionCache.has(id)); setSel(new Set()); anchorRef.current = null; setFilter(EMPTY_FILTER); /* eslint-disable-next-line */ }, [id]);
   useEffect(() => {
     const changed = (event: Event) => { if ((event as CustomEvent<{ id: string }>).detail.id === id) void reload(); };
     window.addEventListener("nr-collection-shared", changed);
@@ -210,9 +219,17 @@ export function CollectionDetail({ id }: { id: string }) {
   const proxyTargets = () => (sel.size ? targets().map(proxyRange) : () => shotsRef.current.map(proxyRange));
   const thumbTargets = () => (sel.size ? targets().map(thumbRange) : () => shotsRef.current.map(thumbRange));
 
-  function toggle(sid?: string) {
+  // Click / Ctrl+click toggles, Shift+click extends from the anchor (last card clicked). The order is
+  // read from a ref rewritten each render: memoized cards keep the callback they first received.
+  const anchorRef = useRef<string | null>(null);
+  const orderRef = useRef<string[]>([]);
+  function toggle(sid?: string, mods?: ToggleMods) {
     if (!sid) return;
-    setSel((s) => { const n = new Set(s); n.has(sid) ? n.delete(sid) : n.add(sid); return n; });
+    setSel((s) => {
+      const r = nextSelection(s, orderRef.current, anchorRef.current, sid, mods);
+      anchorRef.current = r.anchor;
+      return r.selection;
+    });
   }
 
   // Édition optimiste des méta d'un plan (note/label/tags/annotation) : maj locale immédiate + persiste.
@@ -318,7 +335,10 @@ export function CollectionDetail({ id }: { id: string }) {
 
   const selCount = sel.size;
   const verb = selCount ? `(${selCount})` : tr("detail.all");
-  const selectAllVisible = () => setSel(selCount ? new Set() : new Set(items.map(({ shot }) => shot.id).filter((sid): sid is string => !!sid)));
+  const visibleIds = items.map(({ shot }) => shot.id).filter((sid): sid is string => !!sid);
+  orderRef.current = visibleIds;
+  const selectAllVisible = () => setSel(selCount ? new Set() : new Set(visibleIds));
+  const gridKeys = gridKeyHandler({ selectAll: () => setSel(new Set(visibleIds)), clear: () => setSel(new Set()), hasSelection: selCount > 0 });
   const inspected = selCount === 1 ? (coll?.shots.find((s) => s.id && sel.has(s.id)) ?? null) : null;
   // Suggestions de tags = tags de la collection + registre global (réutilisation cross-collections).
   const tagSuggestions = useMemo(() => [...new Set([...allTags, ...collectionTags])].sort((a, b) => a.localeCompare(b, uiLocale())), [allTags, collectionTags]);
@@ -520,11 +540,13 @@ export function CollectionDetail({ id }: { id: string }) {
           que soit la largeur (cf. gridMetrics). */}
       {/* Pinned with the panel closed: the grid owns the right edge — it breaks out of the 20px
           gutter (px-4 + pr-1) so its scrollbar sits against the window like a real one. */}
-      <div ref={grid.gridScrollRef} className={"min-h-0 flex-1 overflow-x-hidden overflow-y-auto pl-1 pr-2 pb-4 pt-1.5" + (pinned && !sidePanel ? " -mr-5" : "")}>
+      <div ref={grid.gridScrollRef} onKeyDown={gridKeys} className={"min-h-0 flex-1 overflow-x-hidden overflow-y-auto pl-1 pr-2 pb-4 pt-1.5" + (pinned && !sidePanel ? " -mr-5" : "")}>
         {loading ? (
           <div className="grid gap-3" style={gridStyle}>
             {Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="aspect-video w-full rounded-xl" />)}
           </div>
+        ) : loadError && !coll ? (
+          <LoadError className="mt-3" title={tr("loadError.detail")} cause={loadError} onRetry={() => void reload()} />
         ) : !items.length ? (
           <Card className="mt-3 flex flex-col items-center gap-2 p-12 text-center text-sm text-muted-foreground">
             <NetsuIcon name="collections-empty" className="h-8 w-8" />
@@ -555,7 +577,7 @@ export function CollectionDetail({ id }: { id: string }) {
                   bustProxy={() => grid.bust(shot.path, seg.in, seg.out)}
                   peekProxy={() => grid.peekProxy(shot.path, seg.in, seg.out)}
                   onPlay={() => openInPlayer(shot)}
-                  onToggle={() => toggle(shot.id)}
+                  onToggle={(mods) => toggle(shot.id, mods)}
                   onAddToTimeline={connected ? () => addOne(shot) : undefined}
                   onRemove={() => removeShot(shot.id)}
                   rangerShots={[shot]}

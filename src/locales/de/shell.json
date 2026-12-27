@@ -1,6 +1,6 @@
 {
   "app": {
-    "modulePreparing": "Modul in Arbeit – bald verfügbar."
+    "modulePreparing": "Hier gibt es nichts anzuzeigen."
   },
   "nav": {
     "derush": "NetsuCut",
@@ -74,8 +74,10 @@
     "aria_other": "{{count}} Fehler – Konsole öffnen"
   },
   "errorBoundary": {
-    "title": "NetsuRush ist beim Anzeigen abgestürzt",
-    "reload": "Neu laden"
+    "title": "Die Anzeige ist abgestürzt",
+    "reload": "Neu laden",
+    "body": "Neu laden behebt das Problem meistens. Du kannst uns auch einen Bericht senden.",
+    "details": "Technische Details"
   },
   "emoji": {
     "search": "Emoji suchen…",

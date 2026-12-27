@@ -35,6 +35,19 @@
     "indexCount_one": "索引人脸（{{count}}）",
     "indexCount_other": "索引人脸（{{count}}）"
   },
+  "analysisPicker": {
+    "title": "选择要分析的素材",
+    "kinds": "分析：",
+    "kindShots": "镜头",
+    "kindFaces": "人脸",
+    "kindsHint": "镜头：切分素材并为搜索做准备。人脸：找出每个镜头里的人脸。两者：用同一切分，紧接着处理人脸。",
+    "runBoth_one": "索引镜头和人脸（{{count}}）",
+    "runBoth_other": "索引镜头和人脸（{{count}}）",
+    "reindexBothHint": "重新处理镜头和人脸，包括已经处理过的素材",
+    "busy": "此分析已在运行。结束后再开始下一个。",
+    "facesNext_one": "接着处理人脸（{{count}} 个）",
+    "facesNext_other": "接着处理人脸（{{count}} 个）"
+  },
   "indexPicker": {
     "title": "选择要索引的素材",
     "todo": "待处理",
@@ -91,13 +104,25 @@
     "stalledShort": "无响应",
     "countOf": "{{n}} / {{total}}"
   },
+  "facePins": {
+    "label_one": "人脸：",
+    "label_other": "人脸：",
+    "alt": "选中的人脸",
+    "remove": "移除这张脸",
+    "add": "添加人脸",
+    "addTooltip": "保留这张脸并再添加一张：只保留两者同时出现的镜头",
+    "hint": "在搜索栏输入文字来缩小范围（例如“在跑”）",
+    "queryLabel_one": "选中的人脸",
+    "queryLabel_other": "{{count}} 张选中的人脸"
+  },
   "galleryPanel": {
     "card": {
       "search": "搜索",
       "select": "选择",
       "deselect": "取消选择",
       "newCharacter": "新建角色",
-      "addTo": "添加到…"
+      "addTo": "添加到…",
+      "addToSearch": "加入搜索"
     },
     "create": "创建",
     "cancelSelectionAria": "取消选择",
@@ -324,17 +349,22 @@
     "countBadge_other": "{{count}} 个项目",
     "current": "当前",
     "empty": "尚未记录任何项目。",
-    "hint": "搜索与人脸仅覆盖勾选的项目。项目在 NetsuRush 中打开过一次后会出现在这里。",
+    "hint": "项目在 NetsuRush 中打开过一次后会出现在这里。",
     "loading": "正在读取项目…",
     "open": "项目",
-    "openTooltip": "选择搜索覆盖的项目",
+    "openTooltip": "选择在哪里搜索：本项目、其他项目或全部素材",
     "reset": "仅当前",
     "rushCount_one": "{{count}} 个素材",
     "rushCount_other": "{{count}} 个素材",
     "scan": "扫描 Resolve 项目",
     "scanStarting": "准备中…",
     "selectAll": "全选",
-    "title": "包含的项目"
+    "title": "搜索范围",
+    "allFootageHint": "忽略下方的项目选择",
+    "filterPlaceholder": "搜索项目",
+    "filterAria": "筛选项目",
+    "noMatch": "没有匹配的项目。",
+    "subtitle": "搜索、人脸和计数只看已开启的项目。"
   },
   "motion": {
     "aria": "按运动筛选",

@@ -6,6 +6,8 @@
     "duplicate": "Duplizieren",
     "duplicateProfile": "Profil duplizieren",
     "deleteProfile": "Profil löschen",
+    "confirmDelete": "Profil „{{name}}“ löschen?",
+    "confirmDeleteBody": "Seine Einstellungen gehen verloren.",
     "cardButton": "Miniatur-Button",
     "menuLabel": "Export-Profil"
   },

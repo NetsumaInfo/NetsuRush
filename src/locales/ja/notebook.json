@@ -107,7 +107,9 @@
     "confirmAll": "すべて完全に削除しますか？",
     "cancel": "キャンセル",
     "deleteAll": "すべて削除",
-    "emptyTrash": "ゴミ箱を空にする"
+    "emptyTrash": "ゴミ箱を空にする",
+    "confirmOne": "「{{title}}」を完全に削除しますか？",
+    "deleteOne": "削除"
   },
   "tree": {
     "deletedSubpage": "削除されたサブページ",

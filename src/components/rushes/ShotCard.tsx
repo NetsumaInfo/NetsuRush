@@ -16,6 +16,7 @@ import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, C
 import { PreviewVideo } from "@/components/player/PreviewVideo";
 import { AddToCollection } from "@/components/collections/AddToCollection";
 import { type CollectionShot } from "@/lib/bridge";
+import { type ToggleMods } from "@/components/collections/gridSelection";
 import { type Segment } from "./cutStudioShared";
 import { useSceneCardMedia } from "./useSceneCardMedia";
 
@@ -26,7 +27,9 @@ function ShotCardImpl({
   seg: Segment; index: number; clipPath: string; selected: boolean; play: boolean;
   active?: boolean;                                           // plan ouvert dans le lecteur de droite
   getProxy: (height?: number, token?: number, priority?: "high" | "low") => Promise<string | null>;
-  bustProxy: () => void; onPlay?: () => void; onToggle: () => void;
+  bustProxy: () => void; onPlay?: () => void;
+  // `mods`: Shift = extend the range from the anchor, Ctrl/Cmd = toggle (same as the Derush grid).
+  onToggle: (mods?: ToggleMods) => void;
   /** Lecture synchrone du cache d'URL de la grille : la carte monte sa <video> sans attendre une promesse. */
   peekProxy?: () => string | null;
   rangerShots: CollectionShot[];                              // plan(s) à ranger via le bouton « Ranger »
@@ -74,11 +77,11 @@ function ShotCardImpl({
           onMouseLeave={leave}
           onFocus={focusEnter}
           onBlur={focusLeave}
-          onClick={onToggle}
+          onClick={(e) => onToggle({ shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey })}
           onDoubleClick={onPlay}
           // `e.target !== e.currentTarget` : un portail Base UI (popover « Ranger ») remonte dans
           // l'arbre REACT — sans la garde, l'espace tapé dans son champ de nom était avalé ici.
-          onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
+          onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle({ shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }); } }}
           // `nr-grid-card` = content-visibility + hauteur de remplacement héritée du conteneur de
           // grille (`--nr-cell-h`, cf. index.css et SceneCard).
           // Coquille IMMOBILE : elle reçoit le survol, la couche visuelle en dessous se soulève
@@ -112,7 +115,7 @@ function ShotCardImpl({
       {badge && <span className="absolute left-1.5 top-1.5 rounded nr-chip px-1.5 py-0.5 text-[10px] font-medium tabular-nums">{badge}</span>}
 
       {/* sélection — visible dès qu'elle est cochée, donc jamais différée dans ce cas */}
-      {(chrome || selected) && <SelectToggle selected={selected} onToggle={onToggle} />}
+      {(chrome || selected) && <SelectToggle selected={selected} onToggle={() => onToggle()} />}
 
       {/* barre d'actions (bas-gauche) : ajouter timeline · ranger · retirer */}
       {chrome && (
@@ -165,7 +168,7 @@ function ShotCardImpl({
       {chrome && (
       <ContextMenuContent className="min-w-48">
         {onPlay && <ContextMenuItem onClick={onPlay}><NetsuIcon name="play" /> {t("shared.playShotMenu")}</ContextMenuItem>}
-        <ContextMenuItem onClick={onToggle}>
+        <ContextMenuItem onClick={() => onToggle()}>
           <NetsuIcon name="cut-select" on={selected} /> {selected ? t("shared.deselect") : t("shared.select")}
         </ContextMenuItem>
         {onAddToTimeline && (

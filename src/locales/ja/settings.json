@@ -385,7 +385,8 @@
       "detail": "ひとことで内容を書いてください。",
       "tooLarge": "ファイルが {{size}} MB を超えています。"
     },
-    "noWebhook": "送信は無効：チャネル未設定。nr.config.json に <c1>bugWebhook</c1> を設定するか、Convex リレー（<c2>VITE_CONVEX_SITE_URL</c2>）をデプロイしてください。",
+    "noWebhook": "このバージョンでは送信できません。Discord で連絡してください。",
+    "noWebhookDev": "送信は無効：チャネル未設定。nr.config.json に <c1>bugWebhook</c1> を設定するか、Convex リレー（<c2>VITE_CONVEX_SITE_URL</c2>）をデプロイしてください。",
     "descriptionOther": "くわしく教えてください",
     "descriptionOtherPlaceholder": "質問や、伝えたいことを書いてください…",
     "files": {

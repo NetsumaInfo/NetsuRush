@@ -27,13 +27,13 @@ const INLINE_CONVERT_OPTIONS = LINK_AS_OPTIONS.filter((option) => option.key ===
 
 function InlineConvertMenu({ onConvert }: { onConvert: (kind: LinkAs) => void }) {
   return (
-    <div contentEditable={false} onClick={(e) => e.stopPropagation()} className="absolute right-1.5 top-1.5 z-10 opacity-0 transition-opacity group-hover/mention-card:opacity-100">
+    <div contentEditable={false} onClick={(e) => e.stopPropagation()} className="absolute right-1.5 top-1.5 z-10 opacity-0 transition-opacity group-hover/mention-card:opacity-100 group-focus-within/mention-card:opacity-100">
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger
             render={
               <DropdownMenuTrigger
-                render={<button type="button" className="rounded bg-background/80 p-1 text-muted-foreground shadow-sm backdrop-blur hover:text-foreground"><NetsuIcon name="repeat" className="size-3.5" /></button>}
+                render={<button type="button" aria-label={i18n.t("notebook:finalPass.convertOptions")} className="rounded bg-background/80 p-1 text-muted-foreground shadow-sm backdrop-blur hover:text-foreground"><NetsuIcon name="repeat" className="size-3.5" /></button>}
               />
             }
           />
@@ -74,11 +74,11 @@ function HoverCard({ meta, anchor, onEnter, onLeave, onConvert }: { meta: Meta; 
           {meta.favicon ? <img src={meta.favicon} alt="" className="size-4 rounded-sm" draggable={false} /> : <NetsuIcon name="link" className="size-4 text-muted-foreground" />}
           <span className="flex-1 truncate text-xs font-semibold text-foreground">{host}</span>
           <Tooltip>
-            <TooltipTrigger render={<button type="button" onClick={() => void navigator.clipboard?.writeText(meta.url)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"><NetsuIcon name="copy" className="size-3.5" /></button>} />
+            <TooltipTrigger render={<button type="button" aria-label={i18n.t("notebook:finalPass.copyLink")} onClick={() => void navigator.clipboard?.writeText(meta.url)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"><NetsuIcon name="copy" className="size-3.5" /></button>} />
             <TooltipContent>{i18n.t("notebook:finalPass.copyLink")}</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger render={<button type="button" onClick={() => void nr.openExternal(meta.url)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"><NetsuIcon name="open-external" className="size-3.5" /></button>} />
+            <TooltipTrigger render={<button type="button" aria-label={i18n.t("notebook:blocksUi.open")} onClick={() => void nr.openExternal(meta.url)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"><NetsuIcon name="open-external" className="size-3.5" /></button>} />
             <TooltipContent>{i18n.t("notebook:blocksUi.open")}</TooltipContent>
           </Tooltip>
         </div>

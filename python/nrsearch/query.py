@@ -175,12 +175,15 @@ def cmd_search(req):
         char_ids = [int(cid)] if cid is not None else []
     else:
         char_ids = [int(c) for c in char_ids]
+    # Indexed faces picked in the Faces hub ({file_path, scene_index, face_index}): each one narrows
+    # the search to the shots where that face is recognized, like an @character mention.
+    face_refs = [r for r in (req.get("face_refs") or []) if r.get("file_path") is not None]
     model.load()
     con = db_emb()
     try:
         pos = []
         if text:
-            q_text = _embed_query(text, ui_lang, bool(char_ids))
+            q_text = _embed_query(text, ui_lang, bool(char_ids or face_refs))
             if q_text is not None:
                 pos.append(q_text)
         for r in refs:
@@ -194,10 +197,10 @@ def cmd_search(req):
         filters = _search_filters(req, con, refs)
         # Filters drop hits AFTER ranking: fetch deeper so the page still fills up.
         fetch_k = top_k if filters is None else min(max(top_k * 6, top_k + 64), 6000)
-        if char_ids:
+        if char_ids or face_refs:
             # Avec des mentions : filtre par pool perso, texte optionnel (vide = tous leurs plans).
             return _finish(con, _char_filtered_search(con, q_pos, fetch_k, min_score, q_neg, beta, aesthetic,
-                                                      char_ids, file_paths), filters, top_k)
+                                                      char_ids, file_paths, face_refs), filters, top_k)
         if q_pos is None:
             return {"hits": [], "error": t("empty_query")}
         if file_paths is not None:
@@ -294,6 +297,29 @@ def _char_pool_cascade(con, char_id, cache):
     return _char_pool(con, char_id, 0.5, cache)
 
 
+def _face_pool(con, ref, thr, cache):
+    """{(file_path, scene_index): score} of the shot-index shots where one indexed face is
+    recognized at `thr` or above: the face's stored embedding matched against every indexed face,
+    remapped onto the shot grid like a character pool."""
+    from . import faces
+    by_dom = faces._embed_refs([ref], con)
+    if not by_dom:
+        return {}
+    live = faces._search_by_domain_feats(by_dom, con, top_k=20000, min_score=thr)
+    rows = [(h["file_path"], h["scene_index"], h.get("mid_frame"),
+             h.get("start_frame"), h.get("end_frame"), h.get("score") or 0.0)
+            for h in (live.get("hits") or [])]
+    return _remap_to_plans(con, rows, cache)
+
+
+def _face_pool_cascade(con, ref, cache):
+    """Same fallback as a character: the nominal threshold, then the engines' own 0.5."""
+    pool = _face_pool(con, ref, CHAR_POOL_THR, cache)
+    if pool or CHAR_POOL_THR <= 0.5:
+        return pool
+    return _face_pool(con, ref, 0.5, cache)
+
+
 def _pool_hits(con, allowed, score_map, char, top_k):
     """Plans du pool perso (SANS texte de recherche) → hits format standard, triés par meilleur
     score de reconnaissance (déjà porté par le pool remappé — aucune requête par plan). Un plan
@@ -344,7 +370,8 @@ def _joint_confidence(allowed, pools):
     return joint
 
 
-def _char_filtered_search(con, q_pos, top_k, min_score, q_neg, beta, aesthetic, char_ids, file_paths=None):
+def _char_filtered_search(con, q_pos, top_k, min_score, q_neg, beta, aesthetic, char_ids, file_paths=None,
+                          face_refs=()):
     """Recherche RESTREINTE au pool de plans des personnages cités. Chaque pool est REMAPPÉ dans
     l'espace scene_index de l'index de plans (_remap_to_plans) → l'intersection tombe sur les bons
     plans même si l'index visages a été bâti sur une autre découpe. Sans texte : renvoie le pool
@@ -363,8 +390,14 @@ def _char_filtered_search(con, q_pos, top_k, min_score, q_neg, beta, aesthetic, 
         if n_lbl:
             return {"hits": [], "error": t("no_confident_shot", who=who)}
         return {"hits": [], "error": t("no_recognized_shot", who=who)}
+    for ref in face_refs:
+        pool = _face_pool_cascade(con, ref, cache)
+        if not pool:
+            return {"hits": [], "error": t("no_face_match")}
+        pools.append(pool)
     allowed, covered = _co_occurrence(pools, file_paths)
-    crow = con.execute("SELECT id, name, color FROM characters_v1 WHERE id=?", (char_ids[0],)).fetchone()
+    crow = (con.execute("SELECT id, name, color FROM characters_v1 WHERE id=?", (char_ids[0],)).fetchone()
+            if char_ids else None)
     char = {"id": crow[0], "name": crow[1], "color": crow[2]} if crow else None
     if not allowed:
         return {"hits": [], "error": t("no_shared_shot")}

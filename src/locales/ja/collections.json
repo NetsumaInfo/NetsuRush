@@ -102,6 +102,11 @@
     "grid": "グリッド",
     "compact": "コンパクト"
   },
+  "loadError": {
+    "collections": "コレクションを読み込めませんでした。",
+    "detail": "このフォルダを読み込めませんでした。",
+    "retry": "再試行"
+  },
   "detail": {
     "shotWord": "ショット",
     "removed": "「{{name}}」を削除しました — 元に戻すには Ctrl+Z。",

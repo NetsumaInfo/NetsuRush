@@ -342,6 +342,7 @@
   },
   "timelineLive": {
     "readFailed": "Lesen fehlgeschlagen",
+    "loadFailed": "Diese Timeline konnte nicht gelesen werden.",
     "offlineTitle": "Resolve nicht verbunden",
     "offlineHint": "Öffne ein Projekt und eine Timeline in DaVinci Resolve, um hier die Shots zu durchsuchen.",
     "offlineCache": "offline · Cache",

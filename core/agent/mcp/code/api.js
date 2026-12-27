@@ -9,6 +9,8 @@
 
 const { actionNames, actionHelp, usageLines, summaryOf, HELP_TOOL } = require('../../tools/compact');
 const { MAX_NAME_CHARS, MAX_API_CHARS, MAX_API_NAMES } = require('./limits');
+/// What is searched of a description when a name is wrong: its start says what the tool does.
+const MAX_ABOUT_CHARS = 2000;
 
 /** @param {string} toolName */
 const shortName = (toolName) => toolName.replace(/^netsu_/, '');
@@ -84,12 +86,13 @@ function checkLength(name) {
   if (name.length > MAX_NAME_CHARS) throw new Error(`no tool or action has a name of ${name.length} characters`);
 }
 
-/// The names that share the most words with a wrong one.
-/** @param {string} wrong @param {string[]} names */
-function closest(wrong, names) {
-  const words = wrong.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  const score = (/** @type {string} */ name) => words.filter((word) => name.toLowerCase().includes(word)).length;
-  return names.map((name) => ({ name, score: score(name) })).filter((n) => n.score)
+/// The tools that share the most words with a wrong name: in their name first, then in what they do,
+/// so that "transcribe" finds a tool that only says it in its description.
+/** @param {string} wrong @param {{ name:string, about:string }[]} tools */
+function closest(wrong, tools) {
+  const words = wrong.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 1);
+  const hits = (/** @type {string} */ text) => words.filter((word) => text.includes(word)).length;
+  return tools.map(({ name, about }) => ({ name, score: 2 * hits(name.toLowerCase()) + hits(about) })).filter((n) => n.score)
     .sort((a, b) => b.score - a.score).slice(0, MAX_NAMES / 2).map((n) => n.name);
 }
 
@@ -104,7 +107,7 @@ function createApi(definitions) {
     checkLength(name);
     const names = tools.map((t) => shortName(t.name));
     if (names.length <= MAX_NAMES) throw new Error(`unknown tool "${name}"; expected one of ${names.join(', ')}`);
-    const near = closest(name, names);
+    const near = closest(name, tools.map((t) => ({ name: shortName(t.name), about: String(t.description || '').slice(0, MAX_ABOUT_CHARS).toLowerCase() })));
     throw new Error(`unknown tool "${name}"${near.length ? `; the closest are ${near.join(', ')}` : ''}. netsu_api without names lists all ${names.length}`);
   }
 

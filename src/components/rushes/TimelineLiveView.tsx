@@ -35,6 +35,8 @@ import { timelineBuildOptsFromProfile, newTimelineName } from "@/features/export
 import { canFewerCols, canMoreCols, fmt, gridContainerStyle, nextSegId, stepCols } from "./cutStudioShared";
 import { errorText } from "@/lib/errorText";
 import { RangeSelectionProvider } from "@/components/collections/rangeSelection";
+import { LoadError } from "@/components/collections/LoadError";
+import { gridKeyHandler, nextSelection, type ToggleMods } from "@/components/collections/gridSelection";
 
 // L'identité d'un plan ne suffit pas : sa fin, sa position timeline, son FPS ou même sa source peuvent
 // changer sans modifier `track:index:inFrame`. Cette empreinte pilote la réutilisation exacte du cache.
@@ -99,6 +101,8 @@ export function TimelineLiveView() {
   // Seules les ERREURS restent affichées : la timeline illisible explique une grille vide. Les retours
   // de réussite passent par une pastille qui s'efface d'elle-même (cf. `toast`).
   const [error, setError] = useState<string | null>(null);
+  // The timeline could not be READ (as opposed to an action that failed): the grid says so, with a retry.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const exportProfiles = useApp((s) => s.exportProfiles);
   const activeExportProfileId = useApp((s) => s.activeExportProfileId);
   const activeProfile = getActiveExportProfile(exportProfiles, activeExportProfileId);
@@ -279,6 +283,7 @@ export function TimelineLiveView() {
       loadedTimelineRef.current = name;
       setLoading(true);
       setSelArr([]);
+      anchorRef.current = null;
       // Les pistes d'une AUTRE timeline n'ont rien à voir : on repart de « Tout ».
       setTlTrack(null);
       previewRequestRef.current++;
@@ -288,6 +293,7 @@ export function TimelineLiveView() {
       cutsRef.current = [];
     }
     setError(null);
+    setLoadError(null);
     // Adobe : les plans sont déjà là (snapshot du panneau). Rien à demander à l'hôte, donc pas de
     // skeleton ni de stale-while-revalidate — on peint et on s'arrête.
     if (adobe.active) {
@@ -327,10 +333,10 @@ export function TimelineLiveView() {
         // Jamais de génération massive automatique de proxys : ils restent à la demande (lecture/survol)
         // ou via le bouton explicite. Les miniatures arrivent par petits lots de priorité basse.
         grid.warmThumbs(thumbs);
-      } else { cutsSigRef.current = null; cutsRef.current = []; setCuts([]); setError(r.error || t("timelineLive.readFailed")); }
+      } else { cutsSigRef.current = null; cutsRef.current = []; setCuts([]); setLoadError(r.error || t("timelineLive.readFailed")); }
     } catch (e) {
       if (!isCurrent()) return;
-      cutsSigRef.current = null; cutsRef.current = []; setCuts([]); setError(errorText(e));
+      cutsSigRef.current = null; cutsRef.current = []; setCuts([]); setLoadError(errorText(e));
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -411,7 +417,21 @@ export function TimelineLiveView() {
   };
   const activeCut = activeCutId ? visibleCuts.find((c) => c.id === activeCutId) ?? null : null;
 
-  const toggle = useApp((s) => s.toggleTlSel);
+  // Click / Ctrl+click toggles, Shift+click extends from the anchor (last card clicked). The order is
+  // read from a ref rewritten each render: memoized cards keep the callback they first received.
+  const anchorRef = useRef<string | null>(null);
+  const orderRef = useRef<string[]>([]);
+  orderRef.current = items.map(({ cut }) => cut.id);
+  const toggle = (id: string, mods?: ToggleMods) => {
+    const r = nextSelection(useApp.getState().tlSel, orderRef.current, anchorRef.current, id, mods);
+    anchorRef.current = r.anchor;
+    setSelArr([...r.selection]);
+  };
+  const gridKeys = gridKeyHandler({
+    selectAll: () => setSelArr(visibleCuts.map((c) => c.id)),
+    clear: () => setSelArr([]),
+    hasSelection: selectedCuts.length > 0,
+  });
 
   async function sendToProfile(list: TimelineCut[], forceAppend = false) {
     if (!list.length) return { ok: false, error: t("shared.noShots") };
@@ -664,7 +684,7 @@ export function TimelineLiveView() {
       <div className="flex min-h-0 flex-1 px-4">
       {/* Pinned with the player closed: the grid owns the right edge — it breaks out of the 20px
           gutter (px-4 + mr-1) so its scrollbar sits against the window like a real one. */}
-      <div ref={grid.gridScrollRef} className={"min-h-0 min-w-0 flex-1 overflow-y-auto pl-1 pr-2 pb-4 pt-2 " + (pinned && !playerOpen ? "-mr-5" : "mr-1")}>
+      <div ref={grid.gridScrollRef} onKeyDown={gridKeys} className={"min-h-0 min-w-0 flex-1 overflow-y-auto pl-1 pr-2 pb-4 pt-2 " + (pinned && !playerOpen ? "-mr-5" : "mr-1")}>
         {loading ? (
           <div className="grid gap-3" style={gridContainerStyle(grid.actualCols || grid.cols, grid.cell)}>
             {Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="aspect-video w-full rounded-xl" />)}
@@ -682,7 +702,7 @@ export function TimelineLiveView() {
                 bustProxy={() => grid.bust(cut.path, seg.in, seg.out)}
                 peekProxy={() => grid.peekProxy(cut.path, seg.in, seg.out)}
                 onPlay={() => void playCut(cut)}
-                onToggle={() => toggle(cut.id)}
+                onToggle={(mods) => toggle(cut.id, mods)}
                 onAddToTimeline={() => addOne(cut)}
                 rangerShots={[toShot(cut)]}
                 alwaysChrome={pinned}
@@ -692,6 +712,8 @@ export function TimelineLiveView() {
             ))}
           </div>
           </RangeSelectionProvider>
+        ) : loadError ? (
+          <LoadError className="mx-3 mt-3" title={t("timelineLive.loadFailed")} cause={loadError} onRetry={() => { if (opened) { setLoading(true); void open(opened); } }} />
         ) : (
           <Card className="mx-3 mt-3 flex flex-col items-center gap-2 p-12 text-center text-sm text-muted-foreground">
             <NetsuIcon name="film" className="size-8" />

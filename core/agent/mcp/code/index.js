@@ -11,9 +11,11 @@ const { runScript } = require('./sandbox');
 const { createCatalogue, MAX_TRIES, RESTLESS } = require('./catalogue');
 const { createCalls, stopOf } = require('./calls');
 const { createMedia, weigh } = require('./media');
-const { toCallResult } = require('../format');
+const { jobSpec } = require('./jobs'), { toCallResult } = require('../format');
+const { createSkills, scriptOf } = require('./skills');
+const { forgetRuns } = require('./runs'), { createSkillFiles } = require('./skillFiles');
 const { INLINE_MS, GUIDE_AGAIN, instructions, codeDescription, withApi, codeTool, apiTool, textResult, cut, stopAdvice, unreadable, failureText } = require('./texts');
-const { MAX_RESULT_CHARS, MAX_ERROR_CHARS, OUTLINE_OVER_CHARS, MAX_SCRIPTS, MAX_STORE_CHARS, KEEP_RUNS, MAX_RUNS_CHARS } = require('./limits');
+const { MAX_RESULT_CHARS, MAX_ERROR_CHARS, OUTLINE_OVER_CHARS, MAX_SCRIPTS, MAX_STORE_CHARS } = require('./limits');
 
 const TOTAL_MS = 10 * 60000;
 const CLOSED = 'this session is closed';
@@ -39,8 +41,10 @@ const BY_CLIENT = 'cancelled by the client';
  *   has not seen lately makes it write all of that prompt to the cache again
  * @property {string[]} [direct]  tools also listed as they are, for a tool that takes code itself.
  *   Only with a guide the agent has from the start: nothing makes it look the API up first
- * @property {boolean} [jobs]  a long tool may answer {background, jobId}, followed by the tool
- *   `netsu_jobs` with the action `wait`
+ * @property {boolean | import('./jobs').JobSpec} [jobs]  `nr.job` waits for a long tool's job: `true` for
+ *   the Netsu apps' `{background, jobId}` and `netsu_jobs`, or a spec of any other app (see jobs.js)
+ * @property {{ list:Function, read:Function, save:Function, remove:Function }} [skills]  where this app's
+ *   skills are kept on this machine (see skillFiles.js). Without it, there is no netsu_skill
  * @property {boolean} [openWorld]  its tools reach beyond the app, like the web. Only a hint for clients
  * @property {number} [inlineMs]
  * @property {number} [totalMs]
@@ -50,7 +54,8 @@ const BY_CLIENT = 'cancelled by the client';
 /** @param {CodeModeApp} deps */
 function createCodeMode(deps) {
   const { app } = deps;
-  const description = codeDescription(app, !!deps.jobs, deps.rules || []);
+  const jobs = jobSpec(deps.jobs);
+  const description = codeDescription(app, jobs, deps.rules || []);
   const inlineMs = deps.inlineMs ?? INLINE_MS;
   const totalMs = deps.totalMs ?? TOTAL_MS;
   let guideGiven = !!deps.guideGiven;
@@ -68,6 +73,7 @@ function createCodeMode(deps) {
   /// Scripts running, and those whose answer an agent may still ask for.
   /** @type {Map<string, any>} */
   const runs = new Map();
+  const skills = deps.skills ? createSkills({ app, store: deps.skills, isClosed: () => closed }) : null;
 
   async function loadApi() {
     if (closed) throw new Error(CLOSED);
@@ -76,11 +82,11 @@ function createCodeMode(deps) {
     return api;
   }
 
-  /** @param {string} script @param {string} code @param {boolean} whole @param {AbortSignal} signal */
-  async function execute(script, code, whole, signal) {
+  /** @param {string} script @param {string} code @param {boolean} whole @param {AbortSignal} signal @param {any} source */
+  async function execute(script, code, whole, signal, source) {
     const calls = createCalls({ script, loadApi, isCurrent: catalogue.isCurrent, callTool: deps.callTool, hold: media.hold });
     signal.addEventListener('abort', () => calls.abort(signal.reason), { once: true });
-    const outcome = await runScript(code, { store: storeJson, call: calls.call }, { signal, sliceMs: deps.sliceMs, shape: { whole: whole && outlineGiven } });
+    const outcome = await runScript(code, { store: storeJson, call: calls.call }, { signal, sliceMs: deps.sliceMs, jobs, shape: { whole: whole && outlineGiven } });
     calls.end(outcome);
     if (closed) return textResult(CLOSED, true);
 
@@ -108,6 +114,7 @@ function createCodeMode(deps) {
     }
     if (outcome.logs.length) out.logs = outcome.logs;
     calls.report(out);
+    if (skills && out.ok && !out.failed && !out.notSent && !calls.anyUnknown()) skills.remember(script, source.code, source.input);
     if (calls.anyUnknown()) notes.push('the calls under "unknown" may have gone through, or may still do so: check before you repeat any of them');
     if (outcome.mayHaveQueued) notes.push('the calls that were waiting for their turn were not sent');
     if (notes.length) out.note = notes.join('; ');
@@ -117,23 +124,8 @@ function createCodeMode(deps) {
     return reply;
   }
 
-  /// Forgets the oldest answers: never a script that is running, nor the one that has just ended.
-  /** @param {any} latest */
-  function forgetRuns(latest) {
-    const ended = [...runs.values()].filter((run) => run.reply);
-    let weight = ended.reduce((sum, run) => sum + run.weight, 0);
-    let count = runs.size;
-    for (const run of ended) {
-      if (count <= KEEP_RUNS && weight <= MAX_RUNS_CHARS) break;
-      if (run === latest) continue;
-      runs.delete(run.id);
-      count -= 1;
-      weight -= run.weight;
-    }
-  }
-
-  /** @param {string} code @param {boolean} whole @param {AbortController} controller */
-  async function start(code, whole, controller) {
+  /** @param {string} code @param {boolean} whole @param {AbortController} controller @param {any} source */
+  async function start(code, whole, controller, source) {
     // So that a closed app is said at once.
     await loadApi();
     if (controller.signal.aborted) return textResult(JSON.stringify({ ok: false, error: `${controller.signal.reason.message}. Nothing was done` }), true);
@@ -146,7 +138,7 @@ function createCodeMode(deps) {
     const run = { id, controller, given: false, reply: null, weight: 0, settled: null };
     const timer = setTimeout(() => controller.abort(new Error(`stopped after ${totalMs / 1000} s`)), totalMs);
     runs.set(id, run);
-    run.settled = execute(id, code, whole, controller.signal)
+    run.settled = execute(id, code, whole, controller.signal, source)
       .catch((e) => textResult(JSON.stringify({ ok: false, error: cut(String((e && e.message) || e)) }), true))
       .then((reply) => {
         clearTimeout(timer);
@@ -154,7 +146,7 @@ function createCodeMode(deps) {
         run.weight = weigh(reply.content) + reply.content.reduce((/** @type {number} */ sum, /** @type {any} */ part) => sum + (part.text || '').length, 0);
         // Answered at once: nobody was given its id.
         if (!run.given) runs.delete(id);
-        forgetRuns(run);
+        forgetRuns(runs, run);
       });
     return follow(run);
   }
@@ -234,7 +226,9 @@ function createCodeMode(deps) {
       } catch { /* app closed */ }
       const { text, guideIncluded } = withApi(description, app, api, guide, listed.map((t) => t.name));
       if (guideIncluded) guideGiven = true;
-      const tools = [codeTool(text, deps.openWorld === true), apiTool(app), ...listed];
+      const code = /** @type {any} */ (codeTool(text, deps.openWorld === true));
+      if (skills) code.inputSchema = { ...code.inputSchema, properties: { ...code.inputSchema.properties, input: { type: 'object', description: 'Given to the script as `input`. A script that reads its values there can be saved as a skill.' } } };
+      const tools = [code, apiTool(app), ...(skills ? [await skills.tool()] : []), ...listed];
       return deps.alwaysLoad ? tools.map((t) => ({ ...t, _meta: { ...t._meta, 'anthropic/alwaysLoad': true } })) : tools;
     },
 
@@ -244,11 +238,13 @@ function createCodeMode(deps) {
     async callTool(name, args, requestId, signal) {
       if (closed) return textResult(CLOSED, true);
       if (name === 'netsu_api') return lookUp(args);
+      // A skill is read once the request is known: nothing may wait before, or its cancel is lost.
+      const prepared = scriptOf(skills, name, args);
+      if (!(prepared instanceof Promise) && prepared.result) return prepared.result;
       const isDirect = direct.includes(name);
-      if (!isDirect && name !== 'netsu_code') return textResult(`unknown tool "${cut(String(name), 100)}"; this server has netsu_code and netsu_api`, true);
-      const run = !isDirect && args.runId ? runs.get(String(args.runId)) : null;
-      if (!isDirect && args.runId && !run) return textResult(`unknown run: ${cut(String(args.runId), 100)}`, true);
-      if (!isDirect && !run && (typeof args.code !== 'string' || !args.code.trim())) return textResult('code is required', true);
+      if (!isDirect && name !== 'netsu_code' && !(prepared instanceof Promise)) return textResult(`unknown tool "${cut(String(name), 100)}"; this server has netsu_code and netsu_api${skills ? ' and netsu_skill' : ''}`, true);
+      const run = name === 'netsu_code' && args.runId ? runs.get(String(args.runId)) : null;
+      if (name === 'netsu_code' && args.runId && !run) return textResult(`unknown run: ${cut(String(args.runId), 100)}`, true);
 
       const request = { id: requestId, controller: run ? run.controller : new AbortController() };
       const onAbort = () => request.controller.abort(new Error(BY_CLIENT));
@@ -259,7 +255,8 @@ function createCodeMode(deps) {
         if (run && args.cancel) run.controller.abort(new Error('cancelled'));
         if (run) return await follow(run);
         if (isDirect) return await callDirect(name, args || {}, request.controller.signal);
-        return await start(args.code, args.whole === true, request.controller);
+        const { result, source, script } = prepared instanceof Promise ? await prepared : prepared;
+        return result || await start(script, args.whole === true, request.controller, source);
       } finally {
         requests.delete(request);
         if (signal) signal.removeEventListener('abort', onAbort);
@@ -295,4 +292,4 @@ function createCodeMode(deps) {
   };
 }
 
-module.exports = { createCodeMode, MAX_RESULT_CHARS };
+module.exports = { createCodeMode, createSkillFiles, MAX_RESULT_CHARS };

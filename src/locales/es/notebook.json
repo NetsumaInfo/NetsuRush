@@ -107,7 +107,9 @@
     "confirmAll": "¿Eliminar todo definitivamente?",
     "cancel": "Cancelar",
     "deleteAll": "Eliminar todo",
-    "emptyTrash": "Vaciar la papelera"
+    "emptyTrash": "Vaciar la papelera",
+    "confirmOne": "¿Eliminar «{{title}}» definitivamente?",
+    "deleteOne": "Eliminar"
   },
   "tree": {
     "deletedSubpage": "Subpágina eliminada",

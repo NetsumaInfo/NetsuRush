@@ -385,7 +385,8 @@
       "detail": "Say in a few words what it is about.",
       "tooLarge": "A file is over {{size}} MB."
     },
-    "noWebhook": "Sending is off: no channel. Set <c1>bugWebhook</c1> in nr.config.json, or deploy the Convex relay (<c2>VITE_CONVEX_SITE_URL</c2>).",
+    "noWebhook": "Sending isn't available in this version. Write to us on Discord instead.",
+    "noWebhookDev": "Sending is off: no channel. Set <c1>bugWebhook</c1> in nr.config.json, or deploy the Convex relay (<c2>VITE_CONVEX_SITE_URL</c2>).",
     "descriptionOther": "Tell us more",
     "descriptionOtherPlaceholder": "Your question, or whatever you want to tell us…",
     "files": {

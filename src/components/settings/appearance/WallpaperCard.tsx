@@ -109,6 +109,7 @@ export function WallpaperCard() {
               <Button variant="ghost"
                 type="button"
                 onClick={() => void pick()}
+                aria-label={t("appearance.wallpaper.choose")}
                 disabled={busy}
                 className={cn("h-auto font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", 
                   THUMB_CLASS,
@@ -131,6 +132,7 @@ export function WallpaperCard() {
                 <Button variant="ghost"
                   type="button"
                   onClick={() => setWallpaper({ id: null })}
+                  aria-label={t("appearance.wallpaper.none")}
                   className={cn("h-auto font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", 
                     THUMB_CLASS,
                     "grid place-items-center border-border bg-card text-muted-foreground",

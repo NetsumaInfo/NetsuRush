@@ -76,6 +76,8 @@ function TreeNode({ node, activeId, collapsed, toggle, onAskDelete, onAskMove }:
               <Button variant="ghost"
                 type="button"
                 onClick={(e) => { e.stopPropagation(); toggle(node.id); }}
+                aria-label={isOpen ? t("blocks.toggle.collapse") : t("blocks.toggle.expand")}
+                aria-expanded={isOpen}
                 className={cn("h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", `shrink-0 rounded p-0.5 ${hasChildren ? "text-muted-foreground hover:bg-muted" : "invisible"}`)}
               >
                 <NetsuIcon name="chevron-toggle" on={isOpen} className="size-3.5" />
@@ -101,7 +103,8 @@ function TreeNode({ node, activeId, collapsed, toggle, onAskDelete, onAskMove }:
                   <Button variant="ghost"
                     type="button"
                     onClick={(e) => { e.stopPropagation(); void createPage(node.id); }}
-                    className="h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0 hidden shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted group-hover:block outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    aria-label={t("tree.subpage")}
+                    className="h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0 hidden shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted group-hover:block group-focus-within:block outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <NetsuIcon name="add" className="size-3.5" />
                   </Button>

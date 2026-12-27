@@ -759,6 +759,7 @@ function createRpc() {
         beta: opts?.beta ?? 0.4,
         aesthetic: !!opts?.aesthetic,
         char_ids: opts?.charIds ?? (opts?.charId != null ? [opts.charId] : undefined),
+        face_refs: Array.isArray(opts?.faceRefs) ? opts.faceRefs : undefined,   // indexed faces that narrow the search
         file_paths: Array.isArray(opts?.filePaths) ? opts.filePaths : undefined,
         motion: opts?.motion || undefined,              // { at, subject[], camera[] } : filtre sur les tags de mouvement
         skip_edges_sec: Number(opts?.skipEdgesSec) || 0, // écarte les plans des N premières/dernières secondes (génériques)
@@ -779,6 +780,8 @@ function createRpc() {
     "search:query": ([text, topK]) => sidecars.queryReq("query", { text: String(text), top_k: topK || 60 }),
     "search:concurrency": () => sidecars.indexConcurrency(),
     "search:warm": () => sidecars.queryReq("warm", {}),
+    // Same daemon the next face pass acquires first (pool seed), so its engines are loaded there.
+    "search:faceWarm": () => sidecars.queryReq("face-warm", {}),
     "search:status": ([o]) => {
       const filePaths = Array.isArray(o?.filePaths) ? o.filePaths : undefined;
       return searchCatalog.status(filePaths) || sidecars.cpuReq("status", { file_paths: filePaths });

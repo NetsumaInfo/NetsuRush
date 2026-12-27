@@ -107,7 +107,9 @@
     "confirmAll": "Alles endgültig löschen?",
     "cancel": "Abbrechen",
     "deleteAll": "Alles löschen",
-    "emptyTrash": "Papierkorb leeren"
+    "emptyTrash": "Papierkorb leeren",
+    "confirmOne": "„{{title}}“ endgültig löschen?",
+    "deleteOne": "Löschen"
   },
   "tree": {
     "deletedSubpage": "Gelöschte Unterseite",

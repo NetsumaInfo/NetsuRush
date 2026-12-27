@@ -102,6 +102,7 @@ function ClipCardImpl({ clip, onPick, onToggle, selectedPath, selectedPaths }: C
             role="button"
             tabIndex={0}
             draggable={isLib}
+            aria-pressed={picking ? selected : undefined}
             onDragStart={(e) => { if (item) { e.dataTransfer.setData(CLIP_DND, item.id); e.dataTransfer.effectAllowed = "move"; } }}
             onClick={act}
             // Garde identique à celui de MediaTree : la carte contient un <button> (envoi timeline).

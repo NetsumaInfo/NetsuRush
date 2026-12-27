@@ -102,6 +102,11 @@
     "grid": "Grille",
     "compact": "Compact"
   },
+  "loadError": {
+    "collections": "Impossible de charger les collections.",
+    "detail": "Impossible de charger ce dossier.",
+    "retry": "Réessayer"
+  },
   "detail": {
     "shotWord": "Plan",
     "removed": "« {{name}} » retiré — Ctrl+Z pour annuler.",

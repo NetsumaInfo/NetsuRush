@@ -385,7 +385,8 @@
       "detail": "Sag in wenigen Worten, worum es geht.",
       "tooLarge": "Eine Datei ist größer als {{size}} MB."
     },
-    "noWebhook": "Senden deaktiviert: kein Kanal. Setze <c1>bugWebhook</c1> in nr.config.json oder stelle das Convex-Relay bereit (<c2>VITE_CONVEX_SITE_URL</c2>).",
+    "noWebhook": "Senden ist in dieser Version nicht verfügbar. Schreib uns auf Discord.",
+    "noWebhookDev": "Senden deaktiviert: kein Kanal. Setze <c1>bugWebhook</c1> in nr.config.json oder stelle das Convex-Relay bereit (<c2>VITE_CONVEX_SITE_URL</c2>).",
     "descriptionOther": "Erklär dein Anliegen",
     "descriptionOtherPlaceholder": "Deine Frage oder was du uns sagen möchtest…",
     "files": {

@@ -8,7 +8,7 @@
 const { MAX_TRIES, RESTLESS } = require('./catalogue');
 const { Halt } = require('./sandbox');
 const { cut, failureText, stopAdvice, unreadable } = require('./texts');
-const { MAX_CALLS, MAX_NAME_CHARS, MAX_NOTE_CHARS } = require('./limits');
+const { MAX_CALLS, MAX_NAME_CHARS, MAX_NOTE_CHARS, MAX_WAIT_MS } = require('./limits');
 
 const MAX_FAILURES = 5;
 /// In the list of failures. The script itself gets more of each.
@@ -45,6 +45,14 @@ function createCalls({ script, loadApi, isCurrent, callTool, hold }) {
   /// Calls that wait for the list of tools, and whether one of the others has ended the script.
   let waiting = 0;
   let halted = false;
+  /// Waits before a look at a job: `abort` ends them at once.
+  /** @type {Set<()=>void>} */
+  const pauses = new Set();
+  const pause = (/** @type {number} */ ms) => new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); pauses.delete(done); resolve(undefined); };
+    const timer = setTimeout(done, Math.min(Math.max(0, ms), MAX_WAIT_MS));
+    pauses.add(done);
+  });
 
   const halt = (/** @type {string} */ message) => {
     halted = true;
@@ -61,8 +69,9 @@ function createCalls({ script, loadApi, isCurrent, callTool, hold }) {
     /**
      * @param {string} toolName @param {string} action @param {any} input @param {string} [refusal]
      * @param {()=>boolean} [stopped]  whether the script was stopped since it made this call
+     * @param {number} [waitMs]  how long to wait before it leaves: only `nr.job` asks for it
      */
-    async call(toolName, action, input, refusal, stopped = () => false) {
+    async call(toolName, action, input, refusal, stopped = () => false, waitMs = 0) {
       count += 1;
       if (count > MAX_CALLS) {
         notSent += 1;
@@ -73,6 +82,7 @@ function createCalls({ script, loadApi, isCurrent, callTool, hold }) {
       let result;
       try {
         if (refusal) throw new Error(`${label}: ${refusal}. It was not sent`);
+        if (waitMs > 0 && !over && !halted && !stopped()) await pause(waitMs);
         waiting += 1;
         let api;
         try {
@@ -126,6 +136,7 @@ function createCalls({ script, loadApi, isCurrent, callTool, hold }) {
     /** @param {any} reason */
     abort(reason) {
       over = true;
+      for (const done of [...pauses]) done();
       for (const { controller } of [...sent.values()]) controller.abort(reason);
     },
 

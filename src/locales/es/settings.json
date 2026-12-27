@@ -385,7 +385,8 @@
       "detail": "Di en pocas palabras de qué se trata.",
       "tooLarge": "Un archivo supera los {{size}} MB."
     },
-    "noWebhook": "Envío desactivado: sin canal. Define <c1>bugWebhook</c1> en nr.config.json, o despliega el relé Convex (<c2>VITE_CONVEX_SITE_URL</c2>).",
+    "noWebhook": "El envío no está disponible en esta versión. Escríbenos en Discord.",
+    "noWebhookDev": "Envío desactivado: sin canal. Define <c1>bugWebhook</c1> en nr.config.json, o despliega el relé Convex (<c2>VITE_CONVEX_SITE_URL</c2>).",
     "descriptionOther": "Cuéntanos más",
     "descriptionOtherPlaceholder": "Tu pregunta, o lo que nos quieras decir…",
     "files": {

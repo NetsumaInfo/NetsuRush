@@ -24,30 +24,43 @@ const CUT_CHARS = 100;
 
 /// Evaluated before the script. Its value is the function that starts it; the host functions stay in
 /// its closure, so a script cannot reach them under their raw form.
-const PRELUDE = `((hostCall, hostShow, hostLog, hostDone, hostKeep, storeJson) => {
+const PRELUDE = `((hostCall, hostShow, hostLog, hostDone, hostKeep, storeJson, jobsJson) => {
   const text = (v) => {
     if (typeof v === 'string') return v;
     if (v instanceof Error) return v.message;
     const json = JSON.stringify(v);
     return json === undefined ? String(v) : json;
   };
-  const invoke = async (tool, action, args) => {
+  const invoke = async (tool, action, args, waitMs) => {
     if (args !== undefined && (args === null || typeof args !== 'object' || Array.isArray(args))) {
       throw new TypeError(tool + (action ? '.' + action : '') + ' takes one object of named parameters');
     }
-    return JSON.parse(await hostCall(tool, action || '', JSON.stringify(args || {})));
+    return JSON.parse(await hostCall(tool, action || '', JSON.stringify(args || {}), waitMs || 0));
   };
+  const jobs = JSON.parse(jobsJson);
+  const at = (value, path) => String(path).split('.').reduce((v, key) => (v === null || v === undefined ? undefined : v[key]), value);
+  const look = (call, id, waitMs) => invoke(call.tool, call.action, Object.assign({}, call.args, { [call.arg]: id }), waitMs);
   const named = (get) => ({ get: (_, key) => (typeof key !== 'string' || key === 'then' ? undefined : get(key)) });
   const tool = (name) => new Proxy((args) => invoke(name, '', args), named((action) => (args) => invoke(name, action, args)));
   const helpers = {
     show: (...results) => { for (const r of results.flat()) hostShow(r && typeof r === 'object' ? String(r._media || '') : String(r)); },
     job: async (started) => {
-      if (!started || !started.background) return started;
-      for (;;) {
-        const state = await invoke('netsu_jobs', 'wait', { jobId: started.jobId, seconds: 20 });
-        if (state.status === 'done') return state.result;
-        if (state.status !== 'running') throw new Error('job ' + started.jobId + ' ' + state.status + (state.error ? ': ' + state.error : ''));
+      if (!jobs || !started || typeof started !== 'object' || (jobs.flag && !at(started, jobs.flag))) return started;
+      const id = at(started, jobs.id);
+      if (id === undefined || id === null || id === '') return started;
+      let state = started;
+      for (let looks = 0; ; looks += 1) {
+        const now = String(at(state, jobs.state) ?? '').toLowerCase();
+        if (jobs.done.includes(now)) break;
+        if (jobs.failed.includes(now) || (looks > 0 && jobs.running && !jobs.running.includes(now))) {
+          const why = at(state, jobs.error);
+          throw new Error('job ' + text(id) + ' ' + (now || 'has no state') + (why ? ': ' + text(why) : ''));
+        }
+        // The host waits: the script has no timer. Each look is a call, like any other.
+        state = await look(jobs.status, id, Math.min(jobs.every[0] * Math.pow(2, looks), jobs.every[1]) * 1000);
       }
+      if (jobs.result) return look(jobs.result, id, 0);
+      return jobs.output ? at(state, jobs.output) : state;
     },
   };
   globalThis.nr = new Proxy({}, named((key) => helpers[key] || tool(key)));
@@ -84,8 +97,8 @@ const PRELUDE = `((hostCall, hostShow, hostLog, hostDone, hostKeep, storeJson) =
  * @property {string[]} shown  ids passed to nr.show
  */
 
-/** @param {import('worker_threads').MessagePort} port @param {{ code:string, store:string, sliceMs:number, concurrency:number, shape?:{ whole:boolean } }} data */
-async function main(port, { code, store, sliceMs, concurrency, shape }) {
+/** @param {import('worker_threads').MessagePort} port @param {{ code:string, store:string, sliceMs:number, concurrency:number, shape?:{ whole:boolean }, jobs?:string }} data */
+async function main(port, { code, store, sliceMs, concurrency, shape, jobs }) {
   const { newQuickJSWASMModuleFromVariant, newVariant } = require('quickjs-emscripten-core');
   const { Memory } = /** @type {any} */ (globalThis).WebAssembly;
   const variant = /** @type {any} */ (require('@jitl/quickjs-wasmfile-release-sync'));
@@ -178,11 +191,11 @@ async function main(port, { code, store, sliceMs, concurrency, shape }) {
     settle();
   };
 
-  const hostCall = vm.newFunction('call', (toolH, actionH, argsH) => {
+  const hostCall = vm.newFunction('call', (toolH, actionH, argsH, waitH) => {
     const id = (callSeq += 1);
     const name = (/** @type {any} */ handle) => vm.getString(handle).slice(0, MAX_NAME_CHARS + 1);
     /** @type {any} */
-    const call = { type: 'call', id, tool: name(toolH), action: name(actionH), args: vm.getString(argsH) };
+    const call = { type: 'call', id, tool: name(toolH), action: name(actionH), args: vm.getString(argsH), waitMs: waitH ? Number(vm.getNumber(waitH)) || 0 : 0 };
     if (call.args.length > MAX_ARGS_CHARS) {
       call.refusal = `its arguments are too large (${call.args.length} characters, limit ${MAX_ARGS_CHARS})`;
       call.args = '{}';
@@ -256,7 +269,7 @@ async function main(port, { code, store, sliceMs, concurrency, shape }) {
       crash(`${(e && e.name) || 'Error'}: ${(e && e.message) || e}`);
       return;
     }
-    const bound = vm.unwrapResult(vm.callFunction(start, vm.undefined, hostCall, hostShow, hostLog, hostDone, hostKeep, vm.newString(store)));
+    const bound = vm.unwrapResult(vm.callFunction(start, vm.undefined, hostCall, hostShow, hostLog, hostDone, hostKeep, vm.newString(store), vm.newString(jobs || 'null')));
     vm.unwrapResult(vm.callFunction(bound, vm.undefined, body.value));
   });
   port.postMessage({ type: 'idle' });

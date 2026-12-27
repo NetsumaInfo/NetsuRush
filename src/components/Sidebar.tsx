@@ -88,6 +88,7 @@ export function Sidebar() {
                 <button
                   type="button"
                   onClick={() => setTab(n.id)}
+                  aria-current={active ? "page" : undefined}
                   onPointerEnter={() => prefetchPanel(n.id)}
                   className={cn(
                     "flex h-9 w-full items-center gap-3 rounded-md px-[7px] text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
@@ -121,9 +122,10 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => setTab("settings")}
+            aria-current={tab === "settings" ? "page" : undefined}
             onPointerEnter={() => prefetchPanel("settings")}
             className={cn(
-              "flex h-9 w-full items-center gap-3 rounded-md px-[7px] text-sm transition-colors",
+              "flex h-9 w-full items-center gap-3 rounded-md px-[7px] text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               tab === "settings"
                 ? "bg-accent text-primary"
                 : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -186,7 +188,9 @@ export function Sidebar() {
                   >
                     <HostIcon host={h.id} className="size-4" />
                     <span className="flex-1">{h.label}</span>
-                    <span className={cn("size-2 shrink-0 rounded-full", hostConnected(h.id) ? "bg-[var(--color-ok)]" : "bg-destructive")} />
+                    <span className={cn("size-2 shrink-0 rounded-full", hostConnected(h.id) ? "bg-[var(--color-ok)]" : "bg-destructive")}>
+                      <span className="sr-only">{hostConnected(h.id) ? t("status.connected") : t("status.offline")}</span>
+                    </span>
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuGroup>
@@ -200,7 +204,9 @@ export function Sidebar() {
             <DropdownMenuTrigger
               render={
                 <button type="button" className="flex h-9 min-w-0 flex-1 items-center gap-3 rounded-md px-[7px] text-xs transition-colors hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-                  <span className={cn("size-2.5 shrink-0 rounded-full", activeDot)} />
+                  <span className={cn("size-2.5 shrink-0 rounded-full", activeDot)}>
+                    {!adobeActive && connected && <span className="sr-only">{t("status.connected")}</span>}
+                  </span>
                   <span
                     className="flex-1 truncate text-left"
                     style={{

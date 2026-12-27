@@ -104,13 +104,9 @@ export function useExport() {
     } else {
       dir = (await nr.chooseDir(previous)) || "";
     }
-    // Annulation du sélecteur : la destination est OBLIGATOIRE → on le DIT. Sans ça le clic ne
-    // produisait rien du tout (ni fichier, ni message) et l'export passait pour cassé.
-    if (!dir) {
-      const message = i18n.t("export:notice.cancelled");
-      setExportError(message);
-      return { ok: false, error: message };
-    }
+    // Annulation du sélecteur : un choix de l'utilisateur, pas une panne → aucun message, aucun
+    // export lancé.
+    if (!dir) return { ok: false };
     rememberExportDir(dir);
 
     // Tâche lourde → propose de fermer le logiciel de montage (libérer RAM/GPU).

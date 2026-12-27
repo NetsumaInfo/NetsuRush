@@ -102,6 +102,11 @@
     "grid": "网格",
     "compact": "紧凑"
   },
+  "loadError": {
+    "collections": "无法加载合集。",
+    "detail": "无法加载该文件夹。",
+    "retry": "重试"
+  },
   "detail": {
     "shotWord": "镜头",
     "removed": "已移除“{{name}}”，按 Ctrl+Z 撤销。",

@@ -82,17 +82,17 @@ export function Lightbox({ urls, index, onClose, onIndex, captions }: {
         <span className="text-sm text-white/70 tabular-nums">{index + 1} / {urls.length}</span>
         <div className="flex items-center gap-1.5">
           <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" type="button" onClick={() => { setZoom(clampZoom(zoom / 1.4)); if (zoom / 1.4 <= 1) setPan({ x: 0, y: 0 }); }} className="h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0 flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"><NetsuIcon name="zoom-out" className="size-4" /></Button>} />
+            <TooltipTrigger render={<Button variant="ghost" type="button" aria-label={i18n.t("notebook:lightbox.zoomOut")} onClick={() => { setZoom(clampZoom(zoom / 1.4)); if (zoom / 1.4 <= 1) setPan({ x: 0, y: 0 }); }} className="h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0 flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"><NetsuIcon name="zoom-out" className="size-4" /></Button>} />
             <TooltipContent>{i18n.t("notebook:lightbox.zoomOut")}</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" type="button" onClick={() => setZoom(clampZoom(zoom * 1.4))} className="h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0 flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"><NetsuIcon name="zoom-in" className="size-4" /></Button>} />
+            <TooltipTrigger render={<Button variant="ghost" type="button" aria-label={i18n.t("notebook:lightbox.zoomIn")} onClick={() => setZoom(clampZoom(zoom * 1.4))} className="h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0 flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"><NetsuIcon name="zoom-in" className="size-4" /></Button>} />
             <TooltipContent>{i18n.t("notebook:lightbox.zoomIn")}</TooltipContent>
           </Tooltip>
           {many && (
             <Tooltip>
               <TooltipTrigger render={
-                <Button variant="ghost" type="button" onClick={() => setPlaying((p) => !p)} className={cn("h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", `flex size-9 items-center justify-center rounded-full text-white hover:bg-white/20 ${playing ? "bg-primary" : "bg-white/10"}`)}>
+                <Button variant="ghost" type="button" aria-label={playing ? i18n.t("notebook:lightbox.pause") : i18n.t("notebook:lightbox.slideshow")} aria-pressed={playing} onClick={() => setPlaying((p) => !p)} className={cn("h-auto gap-0 rounded-none px-0 py-0 text-[length:inherit] font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent justify-start shrink select-auto active:not-aria-[haspopup]:translate-y-0", `flex size-9 items-center justify-center rounded-full text-white hover:bg-white/20 ${playing ? "bg-primary" : "bg-white/10"}`)}>
                   <NetsuIcon name="play-pause" on={playing} className="size-4" />
                 </Button>
               } />

@@ -102,6 +102,11 @@
     "grid": "Cuadrícula",
     "compact": "Compacto"
   },
+  "loadError": {
+    "collections": "No se pudieron cargar las colecciones.",
+    "detail": "No se pudo cargar esta carpeta.",
+    "retry": "Reintentar"
+  },
   "detail": {
     "shotWord": "Plano",
     "removed": "«{{name}}» quitado — Ctrl+Z para deshacer.",

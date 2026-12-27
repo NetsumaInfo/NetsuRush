@@ -885,6 +885,7 @@ export function makeCoreClient(): NrApi {
     indexClip: (p, force, frames, model, options, skipMotion) => call("search:index", [p, force, frames, model, options, skipMotion]),
     indexConcurrency: () => call("search:concurrency"),
     warmSearchIndex: () => call("search:warm"),
+    warmFaceEngines: () => call("search:faceWarm"),
     runSearch: (opts) => call("search:run", [opts]),
     dedup: (opts) => call("search:dedup", [opts]),
     cluster: (opts) => call("search:cluster", [opts]),

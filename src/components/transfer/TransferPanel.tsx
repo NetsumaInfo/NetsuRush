@@ -29,7 +29,7 @@ export function TransferPanel() {
   const ctl = useTransfer();
   const {
     from, to, setFrom, setTo, swap, swappable, rich, advanced,
-    sources, targets, loadSources,
+    sources, targets, loadSources, loadTargets,
     timelineName, setTimelineName, target, setTarget,
     name, setName, mode, setMode, videoOnly, setVideoOnly,
     richAe, setRichAe, setAeOptions, needsDir,
@@ -64,10 +64,10 @@ export function TransferPanel() {
 
       <Card className="block space-y-6 p-6">
         <Section title={t("sections.source", { host: hostShort(from) })}>
-          {sources.error ? (
-            <p className="text-xs text-destructive">{sources.error}</p>
-          ) : (
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
+            {sources.error ? (
+              <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">{sources.error}</p>
+            ) : (
               <Select
                 value={timelineName ?? ""}
                 onValueChange={(v) => setTimelineName(String(v))}
@@ -83,18 +83,18 @@ export function TransferPanel() {
                   ))}
                 </SelectContent>
               </Select>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button variant="outline" size="icon" onClick={() => void loadSources()} disabled={busy}>
-                      <NetsuIcon name="refresh" className="size-4" />
-                    </Button>
-                  }
-                />
-                <TooltipContent>{t("form.refresh")}</TooltipContent>
-              </Tooltip>
-            </div>
-          )}
+            )}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button variant="outline" size="icon" onClick={() => void loadSources()} disabled={busy} aria-label={t("form.refresh")}>
+                    <NetsuIcon name="refresh" className="size-4" />
+                  </Button>
+                }
+              />
+              <TooltipContent>{t("form.refresh")}</TooltipContent>
+            </Tooltip>
+          </div>
         </Section>
 
         {/* Le pipeline AE avancé crée toujours une composition neuve : le choix « timeline
@@ -125,7 +125,19 @@ export function TransferPanel() {
               onChange={(e) => setName(e.target.value)}
             />
           ) : targets.error ? (
-            <p className="text-xs text-destructive">{targets.error}</p>
+            <div className="flex items-center gap-2">
+              <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">{targets.error}</p>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button variant="outline" size="icon" onClick={() => void loadTargets()} disabled={busy} aria-label={t("form.refresh")}>
+                      <NetsuIcon name="refresh" className="size-4" />
+                    </Button>
+                  }
+                />
+                <TooltipContent>{t("form.refresh")}</TooltipContent>
+              </Tooltip>
+            </div>
           ) : (
             <Select
               value={target ?? ""}

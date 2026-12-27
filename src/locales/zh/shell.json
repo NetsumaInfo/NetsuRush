@@ -1,6 +1,6 @@
 {
   "app": {
-    "modulePreparing": "模块正在准备中，即将推出。"
+    "modulePreparing": "这里没有可显示的内容。"
   },
   "nav": {
     "derush": "NetsuCut",
@@ -74,8 +74,10 @@
     "aria_other": "{{count}} 个错误，打开控制台"
   },
   "errorBoundary": {
-    "title": "NetsuRush 渲染时崩溃",
-    "reload": "重新加载"
+    "title": "界面崩溃了",
+    "reload": "重新加载",
+    "body": "重新加载通常能解决问题。你也可以把报告发给我们。",
+    "details": "技术详情"
   },
   "emoji": {
     "search": "搜索表情…",

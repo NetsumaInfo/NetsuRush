@@ -6,6 +6,8 @@
     "duplicate": "复制",
     "duplicateProfile": "复制预设",
     "deleteProfile": "删除预设",
+    "confirmDelete": "要删除预设“{{name}}”吗？",
+    "confirmDeleteBody": "它的设置将丢失。",
     "cardButton": "缩略图按钮",
     "menuLabel": "导出预设"
   },

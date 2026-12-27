@@ -342,6 +342,7 @@
   },
   "timelineLive": {
     "readFailed": "读取失败",
+    "loadFailed": "无法读取该时间线。",
     "offlineTitle": "Resolve 未连接",
     "offlineHint": "在 DaVinci Resolve 中打开项目和时间线，即可在这里浏览镜头。",
     "offlineCache": "离线 · 缓存",

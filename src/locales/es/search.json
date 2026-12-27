@@ -35,6 +35,19 @@
     "indexCount_one": "Indexar caras ({{count}})",
     "indexCount_other": "Indexar caras ({{count}})"
   },
+  "analysisPicker": {
+    "title": "Elegir los clips que analizar",
+    "kinds": "Analizar:",
+    "kindShots": "Planos",
+    "kindFaces": "Caras",
+    "kindsHint": "Planos: corta los clips y los prepara para la búsqueda. Caras: localiza las caras de cada plano. Ambos: las caras van justo después, con el mismo corte.",
+    "runBoth_one": "Indexar planos y caras ({{count}})",
+    "runBoth_other": "Indexar planos y caras ({{count}})",
+    "reindexBothHint": "Rehace los planos y luego las caras, incluso en los clips ya procesados",
+    "busy": "Este análisis ya está en curso. Lanza el siguiente cuando termine.",
+    "facesNext_one": "Caras a continuación ({{count}} clip)",
+    "facesNext_other": "Caras a continuación ({{count}} clips)"
+  },
   "indexPicker": {
     "title": "Elegir los clips que indexar",
     "todo": "Pendiente",
@@ -91,13 +104,25 @@
     "stalledShort": "No responde",
     "countOf": "{{n}} de {{total}}"
   },
+  "facePins": {
+    "label_one": "Cara:",
+    "label_other": "Caras:",
+    "alt": "Cara elegida",
+    "remove": "Quitar esta cara",
+    "add": "Añadir una cara",
+    "addTooltip": "Mantiene esta cara y añade otra: solo quedan los planos donde aparecen juntas",
+    "hint": "Escribe palabras en la barra para precisar (p. ej. «corriendo»)",
+    "queryLabel_one": "Cara elegida",
+    "queryLabel_other": "{{count}} caras elegidas"
+  },
   "galleryPanel": {
     "card": {
       "search": "Buscar",
       "select": "Seleccionar",
       "deselect": "Deseleccionar",
       "newCharacter": "Nuevo personaje",
-      "addTo": "Añadir a…"
+      "addTo": "Añadir a…",
+      "addToSearch": "Añadir a la búsqueda"
     },
     "create": "Crear",
     "cancelSelectionAria": "Cancelar la selección",
@@ -324,17 +349,22 @@
     "countBadge_other": "{{count}} proyectos",
     "current": "Actual",
     "empty": "Aún no hay proyectos registrados.",
-    "hint": "La búsqueda y las caras solo abarcan los proyectos marcados. Un proyecto aparece aquí en cuanto se abre una vez en NetsuRush.",
+    "hint": "Un proyecto aparece aquí en cuanto se abre una vez en NetsuRush.",
     "loading": "Leyendo proyectos…",
     "open": "Proyectos",
-    "openTooltip": "Elegir los proyectos que abarca la búsqueda",
+    "openTooltip": "Elegir dónde buscar: este proyecto, otros proyectos o todos tus clips",
     "reset": "Solo el actual",
     "rushCount_one": "{{count}} clip",
     "rushCount_other": "{{count}} clips",
     "scan": "Escanear proyectos de Resolve",
     "scanStarting": "Preparando…",
     "selectAll": "Seleccionar todo",
-    "title": "Proyectos incluidos"
+    "title": "Buscar en",
+    "allFootageHint": "Ignora la elección de proyectos de abajo",
+    "filterPlaceholder": "Buscar un proyecto",
+    "filterAria": "Filtrar proyectos",
+    "noMatch": "Ningún proyecto coincide.",
+    "subtitle": "La búsqueda, las caras y los contadores solo miran los proyectos activados."
   },
   "motion": {
     "aria": "Filtrar por movimiento",

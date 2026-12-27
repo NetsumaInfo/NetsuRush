@@ -15,12 +15,14 @@ import { getActiveExportProfile } from "@/features/export/profiles";
 import { ProfileEditor } from "./ProfileEditor";
 import { ExportProfileIcon } from "./exportIcons";
 import { CardActionPicker } from "./CardActionPicker";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 
 // `compact` = engrenage d'une barre d'outils (h-8, moitié droite du duo d'export) ; sans lui,
 // gabarit du bouton pleine largeur des panneaux (h-9).
 export function ExportQuickDialog({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation(["export", "common"]);
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const profiles = useApp((s) => s.exportProfiles);
   const activeId = useApp((s) => s.activeExportProfileId);
   const setActive = useApp((s) => s.setActiveExportProfile);
@@ -72,7 +74,7 @@ export function ExportQuickDialog({ compact = false }: { compact?: boolean }) {
                   <TooltipContent>{t("settings.duplicate")}</TooltipContent>
                 </Tooltip>
                 <Tooltip>
-                  <TooltipTrigger render={<Button variant="ghost" size="icon" disabled={profiles.length <= 1} onClick={() => remove(activeId)} aria-label={t("settings.deleteProfile")} />}><NetsuIcon name="trash" className="size-4" /></TooltipTrigger>
+                  <TooltipTrigger render={<Button variant="ghost" size="icon" disabled={profiles.length <= 1} onClick={() => setConfirmDelete(true)} aria-label={t("settings.deleteProfile")} />}><NetsuIcon name="trash" className="size-4" /></TooltipTrigger>
                   <TooltipContent>{t("common:action.delete")}</TooltipContent>
                 </Tooltip>
               </div>
@@ -91,6 +93,14 @@ export function ExportQuickDialog({ compact = false }: { compact?: boolean }) {
           </DialogContent>
         </Dialog>
       )}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t("settings.confirmDelete", { name: active.name })}
+        description={t("settings.confirmDeleteBody")}
+        onConfirm={() => remove(active.id)}
+      />
     </>
   );
 }

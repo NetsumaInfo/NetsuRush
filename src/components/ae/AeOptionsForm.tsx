@@ -67,10 +67,10 @@ export function AeOptionsForm({ ae, hideTimeline = false, hideCompName = false }
     <Card className="block space-y-6 p-6">
       {!hideTimeline && (
       <Section title={t("sections.timeline")}>
-        {timelinesError ? (
-          <p className="text-xs text-destructive">{timelinesError}</p>
-        ) : (
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          {timelinesError ? (
+            <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">{timelinesError}</p>
+          ) : (
             <Select value={timelineName ?? ""} onValueChange={(v) => setTimelineName(String(v))}
               items={timelines.map((tl) => ({ value: tl.name, label: tl.current ? t("form.timelineOpen", { name: tl.name }) : tl.name }))}
               disabled={busy || !timelines.length}>
@@ -81,12 +81,12 @@ export function AeOptionsForm({ ae, hideTimeline = false, hideCompName = false }
                 ))}
               </SelectContent>
             </Select>
-            <Tooltip>
-              <TooltipTrigger render={<Button variant="outline" size="icon" onClick={loadTimelines} disabled={busy}><NetsuIcon name="refresh" className="size-4" /></Button>} />
-              <TooltipContent>{t("form.refresh")}</TooltipContent>
-            </Tooltip>
-          </div>
-        )}
+          )}
+          <Tooltip>
+            <TooltipTrigger render={<Button variant="outline" size="icon" onClick={loadTimelines} disabled={busy} aria-label={t("form.refresh")}><NetsuIcon name="refresh" className="size-4" /></Button>} />
+            <TooltipContent>{t("form.refresh")}</TooltipContent>
+          </Tooltip>
+        </div>
       </Section>
       )}
 

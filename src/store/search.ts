@@ -102,6 +102,16 @@ export interface FaceRef {
   thumb?: string | null;
 }
 
+// A face picked in the Faces hub: an indexed face, shown as a chip under the search bar. Its shots
+// are the search pool; words typed in the bar rank them, like an @character mention.
+export interface FacePin {
+  file_path: string;
+  scene_index: number;
+  face_index: number;
+  domain: "anime" | "real";
+  thumb?: string | null;
+}
+
 export interface SearchSlice {
   searchQuery: string;            // en-tête de la dernière requête exécutée
   posQuery: string;               // texte positif en cours de saisie (champ contrôlé)
@@ -140,6 +150,7 @@ export interface SearchSlice {
   faceMode: boolean;              // derniers résultats = recherche visage (adapte l'en-tête des résultats)
   facePicker: boolean;            // picker de visages de référence ouvert
   faceRefs: FaceRef[];            // visages sélectionnés (multi-images du même perso supporté)
+  facePins: FacePin[];            // indexed faces narrowing the search (chips under the bar)
   // Hub Visages : grande fenêtre à onglets — « Détectés » (galerie des visages indexés) +
   // « Personnages » (roster nommé). Ouvre sur l'onglet demandé depuis la barre de recherche.
   faceHubOpen: boolean;
@@ -172,20 +183,28 @@ export interface SearchSlice {
   findContinuation: (hit: SearchHit, thumb?: string | null) => Promise<void>;
   runDedup: (scope?: { filePath?: string }) => Promise<void>;
   runCluster: (scope?: { filePath?: string }) => Promise<void>;
-  indexClips: (paths: string[], force?: boolean, frames?: SamplingFrames) => Promise<void>;
+  /** Resolves false when the user stopped the run. */
+  indexClips: (paths: string[], force?: boolean, frames?: SamplingFrames) => Promise<boolean>;
+  /** Shots, then faces on the same rushes and the same cut: the face pass reuses the shot cut. */
+  indexShotsThenFaces: (paths: string[], force?: boolean, frames?: SamplingFrames) => Promise<void>;
+  facesQueued: number;   // rushes waiting for their face pass behind a shot run (0 = none)
   setIndexConcurrency: (c: IndexConcurrency) => void;
   cancelIndexing: () => void;   // stoppe l'indexation des plans en cours (au prochain clip)
   cancelFaceIndexing: () => void;   // stoppe l'indexation des visages en cours
   openFacePicker: () => void;
   closeFacePicker: () => void;
   setFaceRefs: (refs: FaceRef[]) => void;
-  openFaceHub: (tab: "gallery" | "roster") => void;
+  /** `addPin`: a face clicked in the gallery joins the faces already pinned instead of replacing them. */
+  openFaceHub: (tab: "gallery" | "roster", addPin?: boolean) => void;
+  faceHubAddPin: boolean;
   closeFaceHub: () => void;
   setFaceHubTab: (tab: "gallery" | "roster") => void;
   refreshFaceGallery: () => void;
-  searchByIndexedFace: (ref: { file_path: string; scene_index: number; face_index: number; domain: "anime" | "real" }) => Promise<void>;
+  /** Pins this face (replacing others, or `add` to keep them) and searches its shots; words typed next narrow them. */
+  searchByIndexedFace: (ref: { file_path: string; scene_index: number; face_index: number; domain: "anime" | "real" }, thumb?: string | null, add?: boolean) => Promise<void>;
+  removeFacePin: (index: number) => void;
   runFaceSearch: () => Promise<void>;  // recherche d'un personnage par les visages de référence choisis (multi)
-  indexFaces: (paths: string[], force?: boolean) => Promise<void>;  // indexe les visages des clips
+  indexFaces: (paths: string[], force?: boolean) => Promise<boolean>;  // indexe les visages des clips ; false = arrêté
   sendHitsToTimeline: (hits: SearchHit[]) => Promise<void>;   // ajout frame-accurate à la timeline ouverte
 }
 
@@ -237,6 +256,24 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
   }
   const takeTicket = () => ++resultSeq;
   const isCurrent = (ticket: number) => ticket === resultSeq;
+  // Shots of the pinned faces, straight from the face index (no words to rank them by).
+  async function faceOnlySearch(pins: FacePin[]) {
+    const ticket = takeTicket();
+    set({ searching: true, searchError: null,
+      searchQuery: i18n.t("search:facePins.queryLabel", { count: pins.length }),
+      faceMode: true, faceChar: null, resultView: "flat", clusters: [], dedupGroups: [] });
+    try {
+      const r = await nr.faceSearch({
+        refs: pins.map((p) => ({ file_path: p.file_path, scene_index: p.scene_index, face_index: p.face_index })),
+        topK: SEARCH_TOP_K, minScore: 0, filePaths: searchScopePaths(get()),
+      });
+      if (!isCurrent(ticket)) return;
+      set({ searching: false, searchHits: r.hits ?? [], searchError: r.error ?? null });
+    } catch (e) {
+      if (!isCurrent(ticket)) return;
+      set({ searching: false, searchHits: [], searchError: i18n.t("search:store.faceSearchUnavailable", { error: errorText(e) }) });
+    }
+  }
   // Pousse la dernière progression accumulée, au plus une fois par frame (cf. pendingProg).
   const scheduleProg = (p: { pct: number | null; phase?: string }) => {
     pendingProg = pendingProg
@@ -339,6 +376,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
     },
     indexBusy: null,
     faceBusy: null,
+    facesQueued: 0,
     indexCancel: false,
     faceCancel: false,
     indexConcurrency: readIndexConcurrency(),
@@ -359,6 +397,8 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
     faceMode: false,
     facePicker: false,
     faceRefs: [],
+    facePins: [],
+    faceHubAddPin: false,
     faceHubOpen: false,
     faceHubTab: "gallery",
     faceGallery: null,
@@ -409,18 +449,26 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       const pos = cleanText.trim();
       const neg = st.negativeQuery.trim();
       const refs = st.refs;
+      const pins = st.facePins;
       // Un « @nom » qui ne désigne personne est retiré du texte (le chercher comme un mot ordinaire
       // donnait des résultats absurdes) → on le dit, sinon le filtrage semble muet.
       const searchNotice = unknown.length
         ? i18n.t("search:store.unknownMention", { tokens: unknown.map((u) => `@${u}`).join(", ") })
         : null;
       const ticket = takeTicket();
-      if (!pos && refs.length === 0 && ids.length === 0) {
+      // A face alone: the face index answers directly, so rushes without a shot index still show.
+      if (pins.length && !pos && refs.length === 0 && ids.length === 0) {
+        set({ searchNotice, faceMode: true });
+        await faceOnlySearch(pins);
+        return;
+      }
+      if (!pos && refs.length === 0 && ids.length === 0 && pins.length === 0) {
         set({ searching: false, searchHits: [], searchQuery: "", resultView: "flat", searchNotice }); return;
       }
       const refLabel = (r: SearchRef) => basename(r.file_path || r.path || i18n.t("search:store.referenceFallback"));
       const bits: string[] = [];
       if (mentions.length) bits.push(mentions.map((m) => `@${m.name}`).join(" "));
+      if (pins.length) bits.push(i18n.t("search:facePins.queryLabel", { count: pins.length }));
       if (pos) bits.push(pos);
       else if (!pos && refs.length) bits.push(refs.length === 1
         ? i18n.t(refs[0].edge === "end" ? "search:store.queryContinuation" : "search:store.querySimilarTo", { name: refLabel(refs[0]) })
@@ -438,6 +486,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
           refs: refs.map((x) => ({ path: x.path, file_path: x.file_path, scene_index: x.scene_index, edge: x.edge })),
           topK: SEARCH_TOP_K, minScore: 0, beta: 0.4, aesthetic: true,
           charIds: ids.length ? ids : undefined,
+          faceRefs: pins.length ? pins.map((p) => ({ file_path: p.file_path, scene_index: p.scene_index, face_index: p.face_index })) : undefined,
           filePaths: searchScopePaths(st),
           motion: motionFilterActive(st.motionFilter) ? st.motionFilter : undefined,
           skipEdgesSec: st.skipEpisodeEdges ? EPISODE_EDGE_SEC : 0,
@@ -482,8 +531,8 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
     },
     // Hub Visages : ouvre la grande fenêtre sur l'onglet demandé. L'onglet « Détectés » charge la
     // galerie ; les deux onglets rafraîchissent roster + disponibilité des moteurs.
-    openFaceHub: (tab) => {
-      set({ faceHubOpen: true, faceHubTab: tab });
+    openFaceHub: (tab, addPin = false) => {
+      set({ faceHubOpen: true, faceHubTab: tab, faceHubAddPin: addPin });
       if (tab === "gallery") get().refreshFaceGallery();
       void get().refreshCharacters();
       void get().checkFaceEngines();
@@ -495,17 +544,17 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
     },
     // Recherche directe par un visage DÉJÀ indexé (clic dans la galerie) : son embedding stocké sert
     // de référence — aucune photo à fournir. Résultats dans la grille (mode visage).
-    searchByIndexedFace: async (ref) => {
-      const ticket = takeTicket();
-      set({ searching: true, searchError: null, searchNotice: null, searchQuery: ref.domain === "anime" ? i18n.t("search:store.queryIndexedFaceAnime") : i18n.t("search:store.queryIndexedFaceReal"), faceMode: true, faceChar: null, resultView: "flat", clusters: [], dedupGroups: [], faceHubOpen: false });
-      try {
-        const r = await nr.faceSearch({ refs: [{ file_path: ref.file_path, scene_index: ref.scene_index, face_index: ref.face_index }], topK: SEARCH_TOP_K, minScore: 0, filePaths: searchScopePaths(get()) });
-        if (!isCurrent(ticket)) return;
-        set({ searching: false, searchHits: r.hits ?? [], searchError: r.error ?? null });
-      } catch (e) {
-        if (!isCurrent(ticket)) return;
-        set({ searching: false, searchHits: [], searchError: i18n.t("search:store.faceSearchUnavailable", { error: errorText(e) }) });
-      }
+    searchByIndexedFace: async (ref, thumb = null, add = false) => {
+      const pin: FacePin = { ...ref, thumb };
+      const same = (p: FacePin) => p.file_path === pin.file_path && p.scene_index === pin.scene_index
+        && p.face_index === pin.face_index && p.domain === pin.domain;
+      const kept = add ? get().facePins.filter((p) => !same(p)) : [];
+      set({ facePins: [...kept, pin], faceHubOpen: false });
+      await get().runSearch();
+    },
+    removeFacePin: (index) => {
+      set({ facePins: get().facePins.filter((_, i) => i !== index) });
+      void get().runSearch();
     },
     // Recherche par visage : visages choisis au picker (bbox + domaine → moteur d'identité CCIP/SFace).
     // Repli : images du bac Références (le backend prend le plus grand visage détecté par domaine).
@@ -539,7 +588,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
     cancelIndexing: () => { set({ indexCancel: true }); void nr.cancelIndexJobs(); },
     cancelFaceIndexing: () => { set({ faceCancel: true }); void nr.cancelIndexJobs(); },
     indexFaces: async (paths, force = false) => {
-      if (!paths.length) return;
+      if (!paths.length) return true;
       // Tâche lourde → propose de fermer le logiciel de montage (libérer RAM/GPU).
       get().offerCloseForRam();
       const total = paths.length;
@@ -653,6 +702,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       }
       if (stopped) set({ searchError: i18n.t("search:store.faceIndexingStopped") });
       else if (failed) set({ searchError: i18n.t("search:store.faceIndexingFailed", { failed, total, error: lastErr }) });
+      return !stopped;
     },
     // Duplicates and groups work on the shots the flat view SHOWS (above the relevance threshold):
     // grouping the whole top-k brought back shots the slider had hidden. They refine the results
@@ -667,7 +717,7 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
     // Indexe une liste de clips (1 frame/plan → embedding SigLIP 2, cache SQLite, incrémental).
     // Progression réelle par clip via onSearchProgress (canal search:progress).
     indexClips: async (paths, force = false, frames = DEFAULT_FRAMES) => {
-      if (!paths.length) return;
+      if (!paths.length) return true;
       const total = paths.length;
       let failed = 0;
       let lastErr = "";   // remonte la vraie erreur du daemon (sinon avalée)
@@ -810,6 +860,16 @@ export const createSearchSlice: StateCreator<AppState, [], [], SearchSlice> = (s
       await get().refreshSearchStatus();
       if (stopped) set({ searchError: i18n.t("search:store.indexingStopped", { count: total }) });
       else if (failed) set({ searchError: i18n.t("search:store.indexingFailed", { failed, total, error: lastErr }) });
+      return !stopped;
+    },
+    indexShotsThenFaces: async (paths, force = false, frames = DEFAULT_FRAMES) => {
+      if (!paths.length) return;
+      set({ facesQueued: paths.length });
+      let shotsDone = false;
+      try { shotsDone = await get().indexClips(paths, force, frames); }
+      finally { set({ facesQueued: 0 }); }
+      // Stopping the shots stops the whole chain: the user pressed Stop on what was running.
+      if (shotsDone) await get().indexFaces(paths, force);
     },
     // Ajoute les plans directement à la timeline OUVERTE dans Resolve (mode 'append', frame-accurate).
     // Le hit porte déjà les bornes en frames source (start_frame/end_frame inclusifs) + src_frames →

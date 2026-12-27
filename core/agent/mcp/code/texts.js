@@ -4,6 +4,7 @@
 
 const { MAX_IMAGES } = require('../format');
 const { MAX_ERROR_CHARS } = require('./limits');
+const { jobLine } = require('./jobs');
 
 /// Clients drop a tool call after about a minute: a longer script answers with a runId before that.
 const INLINE_MS = 40000;
@@ -22,13 +23,13 @@ const instructions = (app, guide) => (guide
   ? `${HOW} Read the description of netsu_code first: it says whether to call netsu_api before your first script. When it does, that call is not optional: its first answer holds ${app}'s guide, which you must follow (names: ["${GUIDE_AGAIN}"] gives it again).`
   : HOW);
 
-/** @param {string} app @param {boolean} jobs @param {string[]} rules */
+/** @param {string} app @param {import('./jobs').JobSpec | null} jobs @param {string[]} rules */
 const codeDescription = (app, jobs, rules) => `Runs JavaScript that drives ${app}. Batch the work: loop, filter and chain calls in one script, and return only what you need to read (counts, a few fields). A long list comes back outlined: its patterns and values, with counts.
 The script is the body of an async function: use await, and return the answer. No files, network, timers, import or require.
 - await nr.<tool>.<action>({params}): one object of named parameters. Never guess a signature. Resolves to the tool's result object ({text} when it answers in words); throws on failure or refusal, and an uncaught error stops the script. Wrap a call in try/catch to carry on past a bad item.
 - Lists are capped by default: pass a high limit, and compare total with the number of items before acting on "all". resultNotes in the answer repeats such warnings.
 - await Promise.all(...) for independent reads; one by one when order matters.
-${jobs ? '- await nr.job(result): a long action (index, export, upscale) may return {background:true, jobId}; this waits for its real result.\n' : ''}${rules.map((rule) => `- ${rule}\n`).join('')}- nr.show(result): a result holding images has a _media field; this attaches them (up to ${MAX_IMAGES} images per script) so you can look at them. Nothing is attached otherwise.
+${jobs ? jobLine(jobs) : ''}${rules.map((rule) => `- ${rule}\n`).join('')}- nr.show(result): a result holding images has a _media field; this attaches them (up to ${MAX_IMAGES} images per script) so you can look at them. Nothing is attached otherwise.
 - store: an object kept between scripts of this session. Put large data there rather than returning it.
 - console.log(...) for short notes.
 On failure, "done" counts the calls that had already gone through: do not repeat those writes. A script over ${INLINE_MS / 1000} s returns {running:true, runId}: call again with that runId.`;

@@ -1,6 +1,6 @@
 {
   "app": {
-    "modulePreparing": "準備中のモジュールです。近日公開。"
+    "modulePreparing": "ここに表示できるものはありません。"
   },
   "nav": {
     "derush": "NetsuCut",
@@ -74,8 +74,10 @@
     "aria_other": "エラー {{count}} 件 — コンソールを開く"
   },
   "errorBoundary": {
-    "title": "NetsuRush の描画がクラッシュしました",
-    "reload": "再読み込み"
+    "title": "表示でクラッシュしました",
+    "reload": "再読み込み",
+    "body": "再読み込みで直ることがほとんどです。レポートを送ることもできます。",
+    "details": "技術的な詳細"
   },
   "emoji": {
     "search": "絵文字を検索…",

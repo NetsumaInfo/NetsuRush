@@ -35,6 +35,19 @@
     "indexCount_one": "顔をインデックス（{{count}}）",
     "indexCount_other": "顔をインデックス（{{count}}）"
   },
+  "analysisPicker": {
+    "title": "解析する素材を選択",
+    "kinds": "解析：",
+    "kindShots": "ショット",
+    "kindFaces": "顔",
+    "kindsHint": "ショット：素材をカットして検索用に準備します。顔：各ショットの顔を見つけます。両方：同じカットで、続けて顔を処理します。",
+    "runBoth_one": "ショットと顔をインデックス（{{count}}）",
+    "runBoth_other": "ショットと顔をインデックス（{{count}}）",
+    "reindexBothHint": "処理済みの素材でも、ショットと顔をやり直します",
+    "busy": "この解析はすでに実行中です。終わってから次を始めてください。",
+    "facesNext_one": "次に顔（{{count}} 件）",
+    "facesNext_other": "次に顔（{{count}} 件）"
+  },
   "indexPicker": {
     "title": "インデックスを作成する素材を選択",
     "todo": "未処理",
@@ -91,13 +104,25 @@
     "stalledShort": "応答なし",
     "countOf": "{{n}} / {{total}}"
   },
+  "facePins": {
+    "label_one": "顔：",
+    "label_other": "顔：",
+    "alt": "選んだ顔",
+    "remove": "この顔を外す",
+    "add": "顔を追加",
+    "addTooltip": "この顔を残して別の顔を追加します。両方が映るショットだけが残ります",
+    "hint": "バーに言葉を入力して絞り込めます（例：「走っている」）",
+    "queryLabel_one": "選んだ顔",
+    "queryLabel_other": "選んだ顔 {{count}} 件"
+  },
   "galleryPanel": {
     "card": {
       "search": "検索",
       "select": "選択",
       "deselect": "選択解除",
       "newCharacter": "新規キャラクター",
-      "addTo": "追加先…"
+      "addTo": "追加先…",
+      "addToSearch": "検索に追加"
     },
     "create": "作成",
     "cancelSelectionAria": "選択を取り消す",
@@ -324,17 +349,22 @@
     "countBadge_other": "{{count}} プロジェクト",
     "current": "現在",
     "empty": "登録されたプロジェクトはまだありません。",
-    "hint": "検索と顔認識はチェックしたプロジェクトだけを対象にします。NetsuRush で一度開いたプロジェクトがここに表示されます。",
+    "hint": "NetsuRush で一度開いたプロジェクトがここに表示されます。",
     "loading": "プロジェクトを読み込み中…",
     "open": "プロジェクト",
-    "openTooltip": "検索対象のプロジェクトを選ぶ",
+    "openTooltip": "検索する場所を選ぶ：このプロジェクト、ほかのプロジェクト、またはすべての素材",
     "reset": "現在のプロジェクト",
     "rushCount_one": "素材 {{count}} 件",
     "rushCount_other": "素材 {{count}} 件",
     "scan": "Resolve プロジェクトをスキャン",
     "scanStarting": "準備中…",
     "selectAll": "すべて選択",
-    "title": "対象プロジェクト"
+    "title": "検索する場所",
+    "allFootageHint": "下のプロジェクト選択を無視します",
+    "filterPlaceholder": "プロジェクトを検索",
+    "filterAria": "プロジェクトを絞り込む",
+    "noMatch": "一致するプロジェクトはありません。",
+    "subtitle": "検索・顔・件数は、オンにしたプロジェクトだけを対象にします。"
   },
   "motion": {
     "aria": "動きで絞り込む",

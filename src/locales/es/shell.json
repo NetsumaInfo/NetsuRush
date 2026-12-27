@@ -1,6 +1,6 @@
 {
   "app": {
-    "modulePreparing": "Módulo en preparación — disponible pronto."
+    "modulePreparing": "No hay nada que mostrar aquí."
   },
   "nav": {
     "derush": "NetsuCut",
@@ -74,8 +74,10 @@
     "aria_other": "{{count}} errores — abrir la consola"
   },
   "errorBoundary": {
-    "title": "NetsuRush falló al renderizar",
-    "reload": "Recargar"
+    "title": "La pantalla se ha bloqueado",
+    "reload": "Recargar",
+    "body": "Recargar suele solucionarlo. También puedes enviarnos un informe.",
+    "details": "Detalles técnicos"
   },
   "emoji": {
     "search": "Buscar un emoji…",

@@ -1,6 +1,6 @@
 {
   "app": {
-    "modulePreparing": "Module in the works — coming soon."
+    "modulePreparing": "Nothing to show here."
   },
   "nav": {
     "derush": "NetsuCut",
@@ -74,8 +74,10 @@
     "aria_other": "{{count}} errors — open the console"
   },
   "errorBoundary": {
-    "title": "NetsuRush crashed while rendering",
-    "reload": "Reload"
+    "title": "The display crashed",
+    "reload": "Reload",
+    "body": "Reloading usually fixes it. You can also send us a report.",
+    "details": "Technical details"
   },
   "emoji": {
     "search": "Search emoji…",

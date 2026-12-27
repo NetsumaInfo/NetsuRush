@@ -6,6 +6,8 @@
     "duplicate": "複製",
     "duplicateProfile": "プロファイルを複製",
     "deleteProfile": "プロファイルを削除",
+    "confirmDelete": "プロファイル「{{name}}」を削除しますか？",
+    "confirmDeleteBody": "設定は失われます。",
     "cardButton": "サムネイルのボタン",
     "menuLabel": "書き出しプロファイル"
   },

@@ -112,15 +112,48 @@ function fromCallResult(result, uncertain = false) {
     const stop = said === 'denied' || said === 'unknown' ? said : uncertain ? 'unknown' : '';
     return { ok: false, error: text || 'failed', ...(stop ? { stop } : {}) };
   }
+  // What a tool with an output schema answers: its text is only a copy, or words for a person.
+  const structured = result.structuredContent;
   let value;
-  try { value = JSON.parse(text); } catch { value = result.structuredContent || { text }; }
+  if (structured && typeof structured === 'object' && !Array.isArray(structured)) value = structured;
+  else try { value = JSON.parse(text); } catch { value = { text }; }
   const out = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : { value };
-  delete out.__images;
-  delete out.__files;
+  for (const key of RESERVED) delete out[key];
   const pictures = parts
     .filter((/** @type {any} */ p) => p.type === 'image')
     .map((/** @type {any} */ { data, mimeType }) => ({ data, mimeType }));
-  return pictures.length ? { ...out, __images: pictures } : out;
+  if (pictures.length) out.__images = pictures;
+  const { links, omitted } = others(parts);
+  if (links.length) out.__links = links;
+  if (omitted.length) out.__omitted = `${omitted.length} block(s) not read: ${[...new Set(omitted)].join(', ')}`;
+  return out;
 }
+
+/// Keys only the protocol fills: an app's own data cannot pretend to be one.
+const RESERVED = ['__images', '__files', '__links', '__omitted'];
+
+/// The other blocks of an answer. A link or a text the app sends is kept; a file of the machine, a
+/// blob or a sound is not read, and is counted, so that nothing goes missing without a word.
+/** @param {any[]} parts */
+function others(parts) {
+  /** @type {any[]} */
+  const links = [];
+  /** @type {string[]} */
+  const omitted = [];
+  for (const p of parts) {
+    if (!p || p.type === 'text' || p.type === 'image') continue;
+    const uri = String((p.type === 'resource' ? p.resource && p.resource.uri : p.uri) || '');
+    const local = /^file:/i.test(uri);
+    if (p.type === 'resource_link' && uri && !local) {
+      links.push(pick({ uri, name: p.name, mimeType: p.mimeType, description: p.description }));
+    } else if (p.type === 'resource' && p.resource && typeof p.resource.text === 'string' && !local) {
+      links.push(pick({ uri, mimeType: p.resource.mimeType, text: p.resource.text }));
+    } else omitted.push(local ? 'a local file' : String(p.type));
+  }
+  return { links, omitted };
+}
+
+/** @param {Record<string, any>} fields */
+const pick = (fields) => Object.fromEntries(Object.entries(fields).filter(([, v]) => typeof v === 'string'));
 
 module.exports = { fromCallResult, PROTOCOL_VERSIONS, negotiateVersion, toCallResult, MAX_IMAGES };

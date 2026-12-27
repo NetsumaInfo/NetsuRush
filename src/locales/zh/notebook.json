@@ -107,7 +107,9 @@
     "confirmAll": "永久删除全部内容？",
     "cancel": "取消",
     "deleteAll": "全部删除",
-    "emptyTrash": "清空回收站"
+    "emptyTrash": "清空回收站",
+    "confirmOne": "要永久删除“{{title}}”吗？",
+    "deleteOne": "删除"
   },
   "tree": {
     "deletedSubpage": "已删除的子页面",
